@@ -902,3 +902,21 @@ test("native pin writes refuse dirty metadata before sending IPC", async () => {
         await assert.rejects(h.invoke(null, command.endsWith("writeProjectPins") ? { generation: h.policy.state.generation } : {}), /Save metadata.json/);
     }
 });
+
+test("profile validation requires a usable Frontier package for both pinned and unpinned projects", async () => {
+    const id = "frontier-rnd.frontier-authentication";
+    const validate = cls.members.find(m => m.name?.getText(source) === "validateProfileExtensions");
+    const code = ts.transpileModule(`class Validator { ${validate.getText(source)} }`, {
+        compilerOptions: { target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const validator = vm.runInNewContext(code + "\nnew Validator()");
+    const frontier = { identifier: { id }, manifest: { version: "0.11.0" }, isValid: false };
+    validator.extensionManagementService = { getInstalled: async () => [frontier] };
+    validator.getCoreExtensionEntries = () => [id];
+    for (const pins of [{}, { [id]: { version: frontier.manifest.version } }]) {
+        frontier.isValid = false;
+        assert.equal(await validator.validateProfileExtensions({}, pins), false);
+        frontier.isValid = true;
+        assert.equal(await validator.validateProfileExtensions({}, pins), true);
+    }
+});
