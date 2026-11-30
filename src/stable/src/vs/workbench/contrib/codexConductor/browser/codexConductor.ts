@@ -15,7 +15,7 @@ import { IFileService } from '../../../../platform/files/common/files.js';
 import { IWorkspaceContextService, WorkbenchState, toWorkspaceIdentifier, isSingleFolderWorkspaceIdentifier } from '../../../../platform/workspace/common/workspace.js';
 import { IUserDataProfileService } from '../../../services/userDataProfile/common/userDataProfile.js';
 import { IUserDataProfile, IUserDataProfilesService } from '../../../../platform/userDataProfile/common/userDataProfile.js';
-import { IWorkbenchExtensionManagementService } from '../../../services/extensionManagement/common/extensionManagement.js';
+import { IExtensionManagementServerService, IWorkbenchExtensionManagementService } from '../../../services/extensionManagement/common/extensionManagement.js';
 import { IExtensionGalleryService } from '../../../../platform/extensionManagement/common/extensionManagement.js';
 import { IStorageService, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
 import { INotificationService } from '../../../../platform/notification/common/notification.js';
@@ -24,7 +24,7 @@ import { VSBuffer } from '../../../../base/common/buffer.js';
 import { parse as parseJsonc } from '../../../../base/common/json.js';
 import { applyEdits, setProperty } from '../../../../base/common/jsonEdit.js';
 import { FormattingOptions } from '../../../../base/common/jsonFormatter.js';
-import { joinPath } from '../../../../base/common/resources.js';
+import { isEqual, joinPath } from '../../../../base/common/resources.js';
 import { IHostService } from '../../../services/host/browser/host.js';
 import { CommandsRegistry } from '../../../../platform/commands/common/commands.js';
 import { ISharedProcessService } from '../../../../platform/ipc/electron-browser/services.js';
@@ -78,6 +78,7 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		@IWorkspaceContextService private readonly workspaceContextService: IWorkspaceContextService,
 		@IUserDataProfileService private readonly userDataProfileService: IUserDataProfileService,
 		@IUserDataProfilesService private readonly userDataProfilesService: IUserDataProfilesService,
+		@IExtensionManagementServerService private readonly extensionServers: IExtensionManagementServerService,
 		@IWorkbenchExtensionManagementService private readonly extensionManagementService: IWorkbenchExtensionManagementService,
 		@IExtensionGalleryService private readonly extensionGalleryService: IExtensionGalleryService,
 		@IStorageService private readonly storageService: IStorageService,
@@ -373,14 +374,26 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		await this.extensionService.whenInstalledExtensionsRegistered();
 		const selected = target ? await this.extensionManagementService.getInstalled(undefined, target.extensionsResource) : [];
 		if (!current()) { return; }
+		const pinIds = Object.keys(pins).map(id => id.toLowerCase());
+		const frontierId = 'frontier-rnd.frontier-authentication';
+		const inheritFrontier = pinIds.includes('project-accelerate.codex-editor-extension') && !pinIds.includes(frontierId);
+		const defaultProfile = this.userDataProfilesService.defaultProfile;
+		const local = inheritFrontier ? this.extensionServers.localExtensionManagementServer?.extensionManagementService : undefined;
+		const defaults = local ? await local.getInstalled(undefined, defaultProfile.extensionsResource) : [];
+		if (!current()) { return; }
+		const frontier = defaults.find(e => e.isValid && e.identifier.id.toLowerCase() === frontierId);
+		const matchesDefault = (extensions: typeof selected) => !frontier || extensions.some(e =>
+			e.isValid && e.identifier.id.toLowerCase() === frontierId && e.manifest.version === frontier.manifest.version && isEqual(e.location, frontier.location));
+		const needsLocalCopy = !!frontier && !matchesDefault(selected);
 		const runningCore = this.getCoreExtensionEntries().every(entry => {
 			const id = typeof entry === 'string' ? entry : entry.id;
 			const expected = selected.find(ext => ext.isValid && ext.identifier.id.toLowerCase() === id.toLowerCase());
 			return !!expected && this.extensionService.extensions.some(ext => ext.identifier.value.toLowerCase() === id.toLowerCase() && ext.version === expected.manifest.version
+				&& (id.toLowerCase() !== frontierId || !frontier || isEqual(ext.extensionLocation, frontier.location))
 				&& (!this.ignorePins || !['project-accelerate.codex-editor-extension', 'frontier-rnd.frontier-authentication'].includes(id.toLowerCase())
 					|| (ext as unknown as { codexProjectPinPolicyVersion?: number }).codexProjectPinPolicyVersion === 2));
 		});
-		const runningMatches = runningCore && target?.id === this.userDataProfileService.currentProfile.id && complete
+		const runningMatches = !needsLocalCopy && runningCore && target?.id === this.userDataProfileService.currentProfile.id && complete
 			&& Object.entries(pins).every(([id, pin]) => this.extensionService.extensions.some(ext => ext.identifier.value.toLowerCase() === id.toLowerCase() && ext.version === pin.version));
 		if (runningMatches) {
 			if (!hasPins) { this.removeCurrentProjectFromAssociations(); }
@@ -388,9 +401,16 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 			this.persistPolicy();
 			return;
 		}
-		if (policy.state.phase === 'blocked') { return; }
+		// A binary upgrade may reopen an already-blocked profile. Allow one local repair
+		// per generation, without bypassing remote discovery or coordination failures.
+		const recoverPrevious = needsLocalCopy && policy.state.frontierRepairGeneration !== generation &&
+			!this.discoveryError && !/^(Discovery:|Coordination:|Invalid staged)/.test(policy.state.error ?? '');
+		if (policy.state.phase === 'blocked') {
+			if (!recoverPrevious) { return; }
+			policy.state.phase = 'resolving';
+		}
 		// A previous host already attempted this exact transition. Never reload indefinitely.
-		if (policy.state.phase === 'switching' || policy.state.phase === 'preparing') {
+		if (!recoverPrevious && (policy.state.phase === 'switching' || policy.state.phase === 'preparing')) {
 			policy.block(generation, 'Previous profile transition did not complete. Check extension packages, then run Retry Pin Recovery.');
 			this.persistPolicy();
 			return;
@@ -401,6 +421,16 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		try {
 			if (!target) { target = await this.userDataProfilesService.createNamedProfile(targetName, { icon: CONDUCTOR_PROFILE_ICON }); }
 			if (!current()) { return; }
+			if (needsLocalCopy && local && frontier) {
+				policy.state.frontierRepairGeneration = generation;
+				this.persistPolicy();
+				await local.installExtensionsFromProfile([frontier.identifier], defaultProfile.extensionsResource, target.extensionsResource);
+				if (!current()) { return; }
+				if (!matchesDefault(await local.getInstalled(undefined, target.extensionsResource))) {
+					throw new Error('Could not register the Default Frontier package in the project profile.');
+				}
+				if (!current()) { return; }
+			}
 			if (!complete) {
 				await this.installPinnedExtensions(pins, target, current);
 				if (!current()) { return; }
