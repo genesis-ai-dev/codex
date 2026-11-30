@@ -211,7 +211,7 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 			const installed = await this.extensionManagementService.getInstalled();
 			const mismatches: { extensionId: string; pinnedVersion: string; runningVersion: string | null }[] = [];
 			for (const [id, pin] of Object.entries(pins)) {
-				const ext = installed.find(e => e.identifier.id.toLowerCase() === id.toLowerCase());
+				const ext = installed.find(e => e.isValid && e.identifier.id.toLowerCase() === id.toLowerCase());
 				if (!ext || ext.manifest.version !== pin.version) {
 					mismatches.push({ extensionId: id, pinnedVersion: pin.version, runningVersion: ext?.manifest.version || null });
 				}
@@ -375,7 +375,7 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		if (!current()) { return; }
 		const runningCore = this.getCoreExtensionEntries().every(entry => {
 			const id = typeof entry === 'string' ? entry : entry.id;
-			const expected = selected.find(ext => ext.identifier.id.toLowerCase() === id.toLowerCase());
+			const expected = selected.find(ext => ext.isValid && ext.identifier.id.toLowerCase() === id.toLowerCase());
 			return !!expected && this.extensionService.extensions.some(ext => ext.identifier.value.toLowerCase() === id.toLowerCase() && ext.version === expected.manifest.version
 				&& (!this.ignorePins || !['project-accelerate.codex-editor-extension', 'frontier-rnd.frontier-authentication'].includes(id.toLowerCase())
 					|| (ext as unknown as { codexProjectPinPolicyVersion?: number }).codexProjectPinPolicyVersion === 2));
@@ -437,7 +437,7 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 
 		for (const [id, pin] of Object.entries(pins)) {
 			if (!current()) { return; }
-			const existing = installed.find(e => e.identifier.id.toLowerCase() === id.toLowerCase());
+			const existing = installed.find(e => e.isValid && e.identifier.id.toLowerCase() === id.toLowerCase());
 			if (existing && existing.manifest.version === pin.version) {
 				this.logService.info(`[CodexConductor] Pinned extension "${id}" v${pin.version} already installed in profile "${profile.name}" — skipping VSIX download`);
 				continue;
@@ -493,7 +493,7 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		const installed = await this.extensionManagementService.getInstalled();
 		const coreVersions = this.getCoreExtensionEntries().map(entry => {
 			const id = typeof entry === 'string' ? entry : entry.id;
-			const version = installed.find(e => e.identifier.id.toLowerCase() === id.toLowerCase())?.manifest.version ?? 'not installed';
+			const version = installed.find(e => e.isValid && e.identifier.id.toLowerCase() === id.toLowerCase())?.manifest.version ?? 'not installed';
 			return `${id}=${version}`;
 		}).join(', ');
 
@@ -709,9 +709,9 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 	private async validateProfileExtensions(profile: IUserDataProfile, pins: PinnedExtensions): Promise<boolean> {
 		try {
 			const installed = await this.extensionManagementService.getInstalled(undefined, profile.extensionsResource);
-			if (this.ignorePins && ['project-accelerate.codex-editor-extension', 'frontier-rnd.frontier-authentication'].some(id => !installed.some(ext => ext.identifier.id.toLowerCase() === id && (ext.manifest as unknown as Record<string, unknown>).codexProjectPinPolicyVersion === 2))) { return false; }
+			if (this.ignorePins && ['project-accelerate.codex-editor-extension', 'frontier-rnd.frontier-authentication'].some(id => !installed.some(ext => ext.isValid && ext.identifier.id.toLowerCase() === id && (ext.manifest as unknown as Record<string, unknown>).codexProjectPinPolicyVersion === 2))) { return false; }
 			for (const [id, pin] of Object.entries(pins)) {
-				const ext = installed.find(e => e.identifier.id.toLowerCase() === id.toLowerCase());
+				const ext = installed.find(e => e.isValid && e.identifier.id.toLowerCase() === id.toLowerCase());
 				if (!ext || ext.manifest.version !== pin.version) {
 					return false;
 				}
@@ -724,7 +724,7 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 				if (pinnedLower.has(id.toLowerCase())) {
 					continue;
 				}
-				const installedExt = installed.find(e => e.identifier.id.toLowerCase() === id.toLowerCase());
+				const installedExt = installed.find(e => e.isValid && e.identifier.id.toLowerCase() === id.toLowerCase());
 				if (!installedExt) {
 					return false;
 				}
@@ -893,7 +893,7 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 				continue;
 			}
 
-			const installedExt = installed.find(e => e.identifier.id.toLowerCase() === id.toLowerCase());
+			const installedExt = installed.find(e => e.isValid && e.identifier.id.toLowerCase() === id.toLowerCase());
 			if (typeof entry === 'string') {
 				if (!installedExt) {
 					missingGallery.push(entry);
