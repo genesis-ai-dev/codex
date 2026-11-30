@@ -9,7 +9,7 @@ concurrency:
   group: pin-recovery-test-${{ github.ref }}
   cancel-in-progress: true
 env:
-  BUILD_SOURCEVERSION: 467c59ccc659074c5f6835fe25d7c30adc4d5d9f
+  BUILD_SOURCEVERSION: 5f2d127b636888772a422e2c77c5b5563721fc17
   APP_NAME: Codex
   BINARY_NAME: codex
   GH_REPO_PATH: ${{ github.repository }}
@@ -98,7 +98,7 @@ jobs:
           cp vscode/.build/win32-x64/user-setup/VSCodeSetup.exe assets/CodexUserSetup-x64-1.108.16453.exe
           cp vscode/.build/win32-x64/system-setup/VSCodeSetup.exe assets/CodexSetup-x64-1.108.16453.exe
           node -e "const fs=require('fs');for(const target of ['user','system']){const p=JSON.parse(fs.readFileSync('vscode/.build/win32-x64/'+target+'-setup/product.json','utf8'));if(p.codexProjectPinPolicy!=='enforce')throw Error('Wrong installer policy');}"
-          7z a -tzip assets/Codex-Windows-x64-467c59c.zip ./VSCode-win32-x64
+          7z a -tzip assets/Codex-Windows-x64-5f2d127.zip ./VSCode-win32-x64
           pwsh -NoProfile -File build/windows/setup/bundle.ps1 -Arch x64 -Version 1.108.16453
           cd assets
           sha256sum CodexInstall-*.exe *.zip > SHA256SUMS.txt
@@ -136,8 +136,8 @@ jobs:
           app="$PWD/VSCode-darwin-arm64/Codex.app"
           codesign --force --deep --sign - "$app"
           codesign --verify --deep "$app"
-          ditto -c -k --keepParent "$app" qa-mac/Codex-darwin-arm64-467c59c.zip
-          bash build/osx/dmg/build.sh "$app" "$PWD/qa-mac/Codex-darwin-arm64-467c59c.dmg"
+          ditto -c -k --keepParent "$app" qa-mac/Codex-darwin-arm64-5f2d127.zip
+          bash build/osx/dmg/build.sh "$app" "$PWD/qa-mac/Codex-darwin-arm64-5f2d127.dmg"
           hdiutil verify qa-mac/*.dmg
       - uses: actions/upload-artifact@v4
         with:

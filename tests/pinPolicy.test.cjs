@@ -91,7 +91,7 @@ const cls = source.statements.find((s) => ts.isClassDeclaration(s));
 const method = cls.members
     .find((m) => m.name?.getText(source) === "reconcilePolicy")
     .getText(source);
-const ctx = { activePins: value => load(path.join(__dirname, "../src/stable/src/vs/platform/codexPinPolicy/common/pinDecisions.ts")).activePins(value), CONDUCTOR_PROFILE_ICON: "repo-pinned" };
+const ctx = { isEqual: (a, b) => a === b, activePins: value => load(path.join(__dirname, "../src/stable/src/vs/platform/codexPinPolicy/common/pinDecisions.ts")).activePins(value), CONDUCTOR_PROFILE_ICON: "repo-pinned" };
 vm.runInNewContext(
     ts.transpileModule(`class Harness {${method}};globalThis.Harness=Harness;`, {
         compilerOptions: { target: ts.ScriptTarget.ES2022 },
@@ -920,3 +920,64 @@ test("profile validation requires a usable Frontier package for both pinned and 
         assert.equal(await validator.validateProfileExtensions({}, pins), true);
     }
 });
+
+for (const targetValid of [false, true]) {
+    test(`offline Editor pin uses Default Frontier after ${targetValid ? "same-version package drift" : "stale -universal path"} and reloads only once`, async () => {
+        const frontier = "frontier-rnd.frontier-authentication";
+        const editor = "project-accelerate.codex-editor-extension";
+        const version = "0.11.0";
+        const healthy = { identifier: { id: frontier }, manifest: { version }, location: frontier + "-" + version, isValid: true };
+        const stale = { ...healthy, location: healthy.location + "-universal", isValid: targetValid };
+        const pinnedEditor = { identifier: { id: editor }, manifest: { version: "0.32.0" }, isValid: true };
+        const state = new PinPolicyState("enforce");
+        state.select({ [editor]: { version: "0.32.0", url: "https://example.invalid/editor.vsix" } });
+        state.block(state.state.generation, "Previous profile transition did not complete.");
+        let targetFrontier = stale;
+        let copies = 0;
+        function windowFor(policy, running) {
+            const h = harness(policy);
+            const [normal, pinned] = h.userDataProfilesService.profiles;
+            normal.extensionsResource = "default/extensions.json";
+            pinned.extensionsResource = "pinned/extensions.json";
+            h.userDataProfileService.currentProfile = pinned;
+            h.getCoreExtensionEntries = () => [frontier, editor];
+            h.extensionService.extensions = [running, pinnedEditor].map(e => ({
+                identifier: { value: e.identifier.id }, version: e.manifest.version, extensionLocation: e.location,
+            }));
+            const local = {
+                getInstalled: async (_, profile) => profile === normal.extensionsResource ? [healthy] : [targetFrontier, pinnedEditor],
+                installExtensionsFromProfile: async (ids, from, to) => {
+                    assert.equal(ids.length, 1);
+                    assert.equal(ids[0].id, frontier);
+                    assert.equal(from, normal.extensionsResource);
+                    assert.equal(to, pinned.extensionsResource);
+                    targetFrontier = healthy;
+                    copies++;
+                },
+            };
+            h.extensionManagementService = local;
+            h.extensionServers = { localExtensionManagementServer: { extensionManagementService: local } };
+            for (const name of ["validateProfileExtensions", "backfillCoreExtensions"]) {
+                const member = cls.members.find(m => m.name?.getText(source) === name);
+                const js = ts.transpileModule(`class Probe { ${member.getText(source)} }`, {
+                    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+                }).outputText;
+                h[name] = vm.runInNewContext(js + "; Probe.prototype." + name);
+            }
+            return h;
+        }
+        const first = windowFor(state, stale);
+        await first.reconcilePolicy();
+        assert.deepEqual(first.switches, ["pinned"]);
+        const saved = JSON.parse(JSON.stringify(state.state));
+        const restarted = windowFor(new PinPolicyState("enforce", saved), healthy);
+        await restarted.reconcilePolicy();
+        assert.equal(restarted.policy.state.phase, "ready");
+        assert.deepEqual(restarted.switches, []);
+        const incompleteRestart = windowFor(new PinPolicyState("enforce", saved), stale);
+        await incompleteRestart.reconcilePolicy();
+        assert.equal(incompleteRestart.policy.state.phase, "blocked");
+        assert.deepEqual(incompleteRestart.switches, []);
+        assert.equal(copies, 1);
+    });
+}

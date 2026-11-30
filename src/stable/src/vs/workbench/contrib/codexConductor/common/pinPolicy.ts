@@ -12,6 +12,7 @@ export interface PinRecoveryState {
 	pins: PinMap;
 	phase: PinPhase;
 	target?: string;
+	frontierRepairGeneration?: number;
 	error?: string;
 	remote?: RemotePinSnapshot;
 	localIntent?: PinMap;
