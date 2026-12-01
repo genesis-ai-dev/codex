@@ -349,7 +349,7 @@ test("a discovery deadline falls back without persisting a block", async () => {
     discoveryContext.timeout = () => new Promise(() => {});
 });
 
-function channelFixture(io = {}) {
+function channelFixture(io = {}, delegate = false) {
     const helper = load(
         path.join(
             __dirname,
@@ -371,6 +371,7 @@ function channelFixture(io = {}) {
             }
             if (id.includes("event")) {
                 return {
+                    Event: { filter: (event, predicate) => listener => event(value => predicate(value) && listener(value)), map: (event, transform) => listener => event(value => listener(transform(value))) },
                     Emitter: class {
                         listeners = [];
                         event = (listener) => {
@@ -399,7 +400,9 @@ function channelFixture(io = {}) {
         ).outputText,
         context,
     );
-    return new context.exports.PinPolicyChannel();
+    const channel = new context.exports.PinPolicyChannel();
+    if (!delegate) channel.requestEditorWrite = async (_context, path, _expected, pins) => io.writeFile(path, helper.replaceMetadataPinsInText(await io.readFile(path), pins), "utf8");
+    return channel;
 }
 async function channelAccept(channel, pins) {
     const source = { origin: "repo", branch: "main" };
@@ -997,3 +1000,30 @@ for (const scenario of ["stale path", "same-version drift", "scanner already rep
         await assert.rejects(offline.reconcilePolicy(), /Default unreadable/);
     });
 }
+
+test("only the requesting Editor may acknowledge a pin save; disconnect releases the queue", async () => {
+    const channel = channelFixture({ readFile: async () => '{"meta":{}}' }, true);
+    const remote = await channelAccept(channel, pin);
+    const request = new Promise(resolve => channel.listen("window", "editorWrite")(resolve));
+    const write = channel.call("window", "writePins", { workspace: "project", filePath: "/metadata.json", pins: pin, snapshot: remote });
+    const edit = await request;
+    assert.equal(edit.pins.editor.version, "1.0.0");
+    await channel.call("other", "finishEditorWrite", { writeId: edit.id });
+    const rejected = assert.rejects(write, /disconnected/);
+    channel.disconnect("window");
+    await rejected;
+    assert.equal(await channel.call("other", "isSaved", { workspace: "project", snapshot: remote }), false);
+});
+
+test("pin persistence completes only after Editor saves and acknowledges", async () => {
+    const channel = channelFixture({ readFile: async () => '{"meta":{}}' }, true);
+    const remote = await channelAccept(channel, pin);
+    const request = new Promise(resolve => channel.listen("window", "editorWrite")(resolve));
+    const pending = channel.call("window", "writePins", { workspace: "project", filePath: "/metadata.json", pins: pin, snapshot: remote });
+    const edit = await request;
+    assert.deepEqual(Object.keys(edit.expected), []);
+    assert.equal(edit.pins.editor.version, remote.pins.editor.version);
+    await channel.call("window", "finishEditorWrite", { writeId: edit.id });
+    await pending;
+    assert.equal(await channel.call("window", "isSaved", { workspace: "project", snapshot: remote }), true);
+});
