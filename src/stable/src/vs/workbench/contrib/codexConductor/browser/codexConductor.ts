@@ -26,7 +26,7 @@ import { applyEdits, setProperty } from '../../../../base/common/jsonEdit.js';
 import { FormattingOptions } from '../../../../base/common/jsonFormatter.js';
 import { isEqual, joinPath } from '../../../../base/common/resources.js';
 import { IHostService } from '../../../services/host/browser/host.js';
-import { CommandsRegistry } from '../../../../platform/commands/common/commands.js';
+import { CommandsRegistry, ICommandService } from '../../../../platform/commands/common/commands.js';
 import { ISharedProcessService } from '../../../../platform/ipc/electron-browser/services.js';
 import { ILogService } from '../../../../platform/log/common/log.js';
 import { IProductService } from '../../../../platform/product/common/productService.js';
@@ -74,6 +74,7 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 	private readonly syncCompletionListener = this._register(new DisposableStore());
 
 	constructor(
+		@ICommandService private readonly commands: ICommandService,
 		@IFileService private readonly fileService: IFileService,
 		@IWorkspaceContextService private readonly workspaceContextService: IWorkspaceContextService,
 		@IUserDataProfileService private readonly userDataProfileService: IUserDataProfileService,
@@ -94,6 +95,15 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		this.ignorePins = (this.productService as unknown as Record<string, unknown>)['codexProjectPinPolicy'] === 'ignore';
 		this.loadPolicy();
 		this.arbiter = this.sharedProcessService.getChannel('codexPinPolicy');
+		this._register(this.arbiter.listen<{ id: number; filePath: string; expected: PinDecisions; pins: PinDecisions }>('editorWrite')(async request => {
+			let failure: string | undefined;
+			try {
+				await this.commands.executeCommand('codex.saveProjectPinEdit', request.filePath, request.expected, request.pins);
+			} catch (error) {
+				failure = `Codex Editor could not save project pins: ${String(error)}`;
+			}
+			await this.arbiter.call('finishEditorWrite', { writeId: request.id, failure });
+		}));
 		this._register(this.arbiter.listen<{ workspace: string; snapshot?: RemotePinSnapshot; intent?: PinDecisions | null; source?: { origin: string; branch: string }; invalidate: boolean }>('changed')(event => this.onPinPolicyEvent(event)));
 		if (this.ignorePins) {
 			this.storageService.remove(REMOTE_PINNED_EXTENSIONS_KEY, StorageScope.WORKSPACE);
@@ -267,7 +277,7 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 	}
 
 	private policyStatus() {
-		return { protocolVersion: 1, ...this.policy.state, pendingIntent: !!this.policy.state.localIntent, workspace: this.workspaceContextService.getWorkspace().folders[0]?.uri.toString() };
+		return { protocolVersion: 1, editorWritesMetadata: true, ...this.policy.state, pendingIntent: !!this.policy.state.localIntent, workspace: this.workspaceContextService.getWorkspace().folders[0]?.uri.toString() };
 	}
 
 	private async initialize(): Promise<void> {

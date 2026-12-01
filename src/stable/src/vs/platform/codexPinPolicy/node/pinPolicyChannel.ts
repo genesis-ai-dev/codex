@@ -11,6 +11,8 @@ interface Request {
     source?: { origin: string; branch: string };
     snapshot?: { origin: string; branch: string; commit: string; pins: PinDecisions };
     filePath?: string;
+    writeId?: number;
+    failure?: string;
     edits?: Record<string, { version: string; url: string } | null>;
     ignorePins?: boolean;
     restoreIntent?: boolean;
@@ -29,27 +31,53 @@ export class PinPolicyChannel implements IServerChannel {
     private readonly owners = new Map<unknown, Set<string>>();
     private readonly connections = new Map<unknown, number>();
     private readonly changed = new Emitter<{ workspace: string; snapshot?: unknown; intent?: PinDecisions | null; source?: { origin: string; branch: string }; invalidate: boolean }>();
+    private sequence = 0;
+    private readonly writes = new Map<number, { context: unknown; finish: (failure?: string) => void }>();
+    private readonly writeRequested = new Emitter<{ context: unknown; id: number; filePath: string; expected: PinDecisions; pins: PinDecisions }>();
+
+    private requestEditorWrite(context: unknown, filePath: string, expected: PinDecisions, pins: PinDecisions): Promise<void> {
+        const id = ++this.sequence;
+        return new Promise((resolve, reject) => {
+            this.writes.set(id, { context, finish: failure => {
+                this.writes.delete(id);
+                if (failure) { reject(new Error(failure)); } else { resolve(); }
+            } });
+            this.writeRequested.fire({ context, id, filePath, expected, pins });
+        });
+    }
     listen<T>(_context: unknown, event: string): Event<T> {
+        if (event === 'editorWrite') {
+            return Event.map(Event.filter(this.writeRequested.event, request => request.context === _context),
+                ({ id, filePath, expected, pins }) => ({ id, filePath, expected, pins })) as Event<T>;
+        }
         if (event !== 'changed') { throw new Error('Unknown pin event'); }
         return this.changed.event as Event<T>;
     }
     disconnect(context: unknown): void {
+        for (const write of this.writes.values()) {
+            if (write.context === context) { write.finish('Editor disconnected before metadata save was acknowledged'); }
+        }
         this.connections.set(context, (this.connections.get(context) ?? 0) + 1);
         for (const owner of this.owners.get(context) ?? []) { this.arbiter.disconnect(owner); }
         this.owners.delete(context);
     }
     async call<T>(context: unknown, command: string, arg: Request): Promise<T> {
+        if (command === 'finishEditorWrite') {
+            const write = this.writes.get(arg.writeId!);
+            if (write && write.context === context) { write.finish(arg.failure); }
+            return undefined as T;
+        }
         const connection = this.connections.get(context) ?? 0;
         const previous = this.queues.get(arg.workspace) ?? Promise.resolve();
         const pending = previous.catch(() => {}).then(async () => {
             if (connection !== (this.connections.get(context) ?? 0)) { throw new Error('Pin-policy client disconnected'); }
-            return this.execute(context, command, arg);
+            return this.execute(context, command, arg, connection);
         });
         this.queues.set(arg.workspace, pending);
         try { return await pending as T; }
         finally { if (this.queues.get(arg.workspace) === pending) { this.queues.delete(arg.workspace); } }
     }
-    private async execute(context: unknown, command: string, arg: Request): Promise<unknown> {
+    private async execute(context: unknown, command: string, arg: Request, connection: number): Promise<unknown> {
         if (arg.snapshot) { arg = { ...arg, snapshot: { ...arg.snapshot, pins: validatePinDecisions(arg.snapshot.pins) } }; }
         switch (command) {
             case 'begin': {
@@ -86,11 +114,13 @@ export class PinPolicyChannel implements IServerChannel {
                 if (!arg.snapshot || (accepted ? accepted !== JSON.stringify(arg.snapshot) : this.sources.get(arg.workspace) !== JSON.stringify([arg.snapshot.origin, arg.snapshot.branch]))) { throw new Error('Pin decision superseded before metadata write'); }
                 if (!arg.filePath || !arg.pins) { throw new Error('Missing metadata write input'); }
                 const original = await fs.readFile(arg.filePath, 'utf8');
-                const local = arg.ignorePins ? {} : validatePinDecisions(JSON.parse(original.replace(/^\uFEFF/, '')).meta?.pinnedExtensions ?? {});
+                const expected = JSON.parse(original.replace(/^\uFEFF/, '')).meta?.pinnedExtensions ?? {};
+                const local = arg.ignorePins ? {} : validatePinDecisions(expected);
                 const withIntent = this.intents.has(arg.workspace) ? mergePinDecisions(local, this.intents.get(arg.workspace)!) : local;
                 const pins = arg.ignorePins ? {} : timestampPinDecisions(mergePinDecisions(withIntent, arg.snapshot!.pins));
                 const updated = replaceMetadataPinsInText(original, pins);
-                if (updated !== original) { await fs.writeFile(arg.filePath, updated, 'utf8'); }
+                if (connection !== (this.connections.get(context) ?? 0)) { throw new Error('Editor disconnected'); }
+                if (updated !== original) { await this.requestEditorWrite(context, arg.filePath, expected, pins); }
                 this.snapshots.set(arg.workspace, JSON.stringify(arg.snapshot));
                 this.savedSnapshots.set(arg.workspace, JSON.stringify(arg.snapshot));
                 return;
@@ -99,7 +129,8 @@ export class PinPolicyChannel implements IServerChannel {
                 if (arg.source && this.sources.has(arg.workspace) && this.sources.get(arg.workspace) !== JSON.stringify([arg.source?.origin, arg.source?.branch])) { throw new Error('Repository changed before pin edit'); }
                 if (!arg.filePath || (!arg.pins && !arg.edits)) { throw new Error('Missing admin pin input'); }
                 const original = await fs.readFile(arg.filePath, 'utf8');
-                const local = validatePinDecisions(JSON.parse(original.replace(/^\uFEFF/, '')).meta?.pinnedExtensions ?? {});
+                const expected = JSON.parse(original.replace(/^\uFEFF/, '')).meta?.pinnedExtensions ?? {};
+                const local = validatePinDecisions(expected);
                 const accepted = this.snapshots.get(arg.workspace);
                 const current = accepted ? mergePinDecisions(local, JSON.parse(accepted).pins) : local;
                 // Explicit UI edits are stamped here; restoring saved intent never refreshes its clock.
@@ -109,7 +140,8 @@ export class PinPolicyChannel implements IServerChannel {
                 const pins = arg.restoreIntent ? mergePinDecisions(current, arg.pins!) : editPinDecisions(current, edits);
                 const updated = replaceMetadataPinsInText(original, pins);
                 if (updated === original && JSON.stringify(this.intents.get(arg.workspace)) === JSON.stringify(pins)) { return; }
-                if (updated !== original) { await fs.writeFile(arg.filePath, updated, 'utf8'); }
+                if (connection !== (this.connections.get(context) ?? 0)) { throw new Error('Editor disconnected'); }
+                if (updated !== original) { await this.requestEditorWrite(context, arg.filePath, expected, pins); }
                 this.intents.set(arg.workspace, pins);
                 this.changed.fire({ workspace: arg.workspace, intent: pins, invalidate: JSON.stringify(activePins(local)) !== JSON.stringify(activePins(pins)) });
                 if (JSON.stringify(activePins(local)) !== JSON.stringify(activePins(pins))) { this.arbiter.invalidate(arg.workspace); }
