@@ -379,7 +379,14 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		const inheritFrontier = pinIds.includes('project-accelerate.codex-editor-extension') && !pinIds.includes(frontierId);
 		const defaultProfile = this.userDataProfilesService.defaultProfile;
 		const local = inheritFrontier ? this.extensionServers.localExtensionManagementServer?.extensionManagementService : undefined;
-		const defaults = local ? await local.getInstalled(undefined, defaultProfile.extensionsResource) : [];
+		const hostHasFrontier = (extension: (typeof selected)[number]) => this.extensionService.extensions.some(
+			e => e.identifier.value.toLowerCase() === frontierId && e.version === extension.manifest.version && isEqual(e.extensionLocation, extension.location));
+		const defaults = local ? await local.getInstalled(undefined, defaultProfile.extensionsResource).catch((error: unknown) => {
+			const usable = target?.id === active.id && selected.some(e => e.isValid && e.identifier.id.toLowerCase() === frontierId && hostHasFrontier(e));
+			if (!usable) { throw error; }
+			this.logService.warn('[CodexConductor] Cannot read Default; retaining the verified running Frontier package', error);
+			return [];
+		}) : [];
 		if (!current()) { return; }
 		const frontier = defaults.find(e => e.isValid && e.identifier.id.toLowerCase() === frontierId);
 		const matchesDefault = (extensions: typeof selected) => !frontier || extensions.some(e =>
@@ -403,7 +410,9 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		}
 		// A binary upgrade may reopen an already-blocked profile. Allow one local repair
 		// per generation, without bypassing remote discovery or coordination failures.
-		const recoverPrevious = needsLocalCopy && policy.state.frontierRepairGeneration !== generation &&
+		const staleFrontierHost = frontier && complete && target?.id === active.id && !hostHasFrontier(frontier);
+		const recoverPrevious = policy.state.phase !== 'switching' && policy.state.frontierReloadGeneration !== generation &&
+			((needsLocalCopy && policy.state.frontierRepairGeneration !== generation) || staleFrontierHost) &&
 			!this.discoveryError && !/^(Discovery:|Coordination:|Invalid staged)/.test(policy.state.error ?? '');
 		if (policy.state.phase === 'blocked') {
 			if (!recoverPrevious) { return; }
@@ -411,7 +420,9 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		}
 		// A previous host already attempted this exact transition. Never reload indefinitely.
 		if (!recoverPrevious && (policy.state.phase === 'switching' || policy.state.phase === 'preparing')) {
-			policy.block(generation, 'Previous profile transition did not complete. Check extension packages, then run Retry Pin Recovery.');
+			const message = 'Project extensions did not finish loading. Check the Extensions view, then run Codex: Retry Project Extension Recovery from the Command Palette.';
+			policy.block(generation, message);
+			this.notificationService.warn(message);
 			this.persistPolicy();
 			return;
 		}
@@ -441,6 +452,7 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 			if (!current()) { return; }
 			if (lease !== undefined && !await this.arbiter.call<boolean>('valid', { workspace: this.workspaceContextService.getWorkspace().id, owner: this.policySession, epoch: lease })) { return; }
 			if (!current()) { return; }
+			if (inheritFrontier) { policy.state.frontierReloadGeneration = generation; }
 			policy.switching(generation, target.name);
 			this.persistPolicy();
 			await this.storageService.flush();
