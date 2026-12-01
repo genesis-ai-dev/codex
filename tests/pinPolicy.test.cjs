@@ -921,18 +921,18 @@ test("profile validation requires a usable Frontier package for both pinned and 
     }
 });
 
-for (const targetValid of [false, true]) {
-    test(`offline Editor pin uses Default Frontier after ${targetValid ? "same-version package drift" : "stale -universal path"} and reloads only once`, async () => {
+for (const scenario of ["stale path", "same-version drift", "scanner already repaired disk"]) {
+    test(`offline Editor pin uses Default Frontier after ${scenario} and reloads only once`, async () => {
         const frontier = "frontier-rnd.frontier-authentication";
         const editor = "project-accelerate.codex-editor-extension";
         const version = "0.11.0";
         const healthy = { identifier: { id: frontier }, manifest: { version }, location: frontier + "-" + version, isValid: true };
-        const stale = { ...healthy, location: healthy.location + "-universal", isValid: targetValid };
+        const stale = { ...healthy, location: healthy.location + "-universal", isValid: scenario === "same-version drift" };
         const pinnedEditor = { identifier: { id: editor }, manifest: { version: "0.32.0" }, isValid: true };
         const state = new PinPolicyState("enforce");
         state.select({ [editor]: { version: "0.32.0", url: "https://example.invalid/editor.vsix" } });
         state.block(state.state.generation, "Previous profile transition did not complete.");
-        let targetFrontier = stale;
+        let targetFrontier = scenario === "scanner already repaired disk" ? healthy : stale;
         let copies = 0;
         function windowFor(policy, running) {
             const h = harness(policy);
@@ -975,9 +975,25 @@ for (const targetValid of [false, true]) {
         assert.equal(restarted.policy.state.phase, "ready");
         assert.deepEqual(restarted.switches, []);
         const incompleteRestart = windowFor(new PinPolicyState("enforce", saved), stale);
+        const warnings = [];
+        incompleteRestart.notificationService.warn = message => warnings.push(message);
         await incompleteRestart.reconcilePolicy();
         assert.equal(incompleteRestart.policy.state.phase, "blocked");
         assert.deepEqual(incompleteRestart.switches, []);
-        assert.equal(copies, 1);
+        await incompleteRestart.reconcilePolicy();
+        assert.deepEqual(incompleteRestart.switches, []);
+        assert.equal(warnings.length, 1);
+        assert.match(warnings[0], /Retry Project Extension Recovery/);
+        assert.equal(copies, scenario === "scanner already repaired disk" ? 0 : 1);
+        const offline = windowFor(new PinPolicyState("enforce", saved), healthy);
+        offline.logService = { warn() {} };
+        offline.extensionServers.localExtensionManagementServer.extensionManagementService = {
+            getInstalled: async () => { throw Error("Default unreadable"); },
+        };
+        await offline.reconcilePolicy();
+        assert.equal(offline.policy.state.phase, "ready");
+        assert.deepEqual(offline.switches, []);
+        offline.extensionService.extensions[0].extensionLocation = stale.location;
+        await assert.rejects(offline.reconcilePolicy(), /Default unreadable/);
     });
 }
