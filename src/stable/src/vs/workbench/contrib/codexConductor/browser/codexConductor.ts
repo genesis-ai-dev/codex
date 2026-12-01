@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { EDITOR_WRITER_UNAVAILABLE } from '../../../../platform/codexPinPolicy/common/pinPolicyArbiter.js';
 import { activePins, mergePinDecisions } from "../../../../platform/codexPinPolicy/common/pinDecisions.js";
 import type { PinDecisions } from "../../../../platform/codexPinPolicy/common/pinDecisions.js";
 import { IChannel } from '../../../../base/parts/ipc/common/ipc.js';
@@ -38,7 +39,6 @@ import { PinnedExtensions, RequiredExtensions, ProjectMetadata, parsePinnedExten
 type ProfileAssociations = Record<string, string[]>;
 
 const EDITOR_WRITE_COMMAND = 'codex.saveProjectPinEdit';
-const EDITOR_WRITER_UNAVAILABLE = 'Pinned Editor has no metadata writer';
 const CONDUCTOR_PROFILE_ICON = 'repo-pinned';
 const PROFILE_ASSOCIATIONS_KEY = 'codex.conductor.profileAssociations';
 const LAST_CLEANUP_KEY = 'codex.conductor.lastCleanup';
@@ -372,7 +372,7 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		const id = 'project-accelerate.codex-editor-extension';
 		const decision = snapshot.pins[id];
 		const active = this.userDataProfileService.currentProfile;
-		if (active.icon !== CONDUCTOR_PROFILE_ICON || decision?.timestamp === undefined || decision.version) { return false; }
+		if (active.icon !== CONDUCTOR_PROFILE_ICON || decision?.version) { return false; }
 		const pins = activePins(desired);
 		const target = Object.keys(pins).length ? this.resolveProfileName(pins) : this.userDataProfilesService.defaultProfile.name;
 		return !pins[id] && active.name !== target;

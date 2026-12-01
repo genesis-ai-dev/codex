@@ -1,3 +1,5 @@
+export const EDITOR_WRITER_UNAVAILABLE = 'Pinned Editor has no metadata writer';
+
 /** Shared-process arbitration: one transition and one discovery order per workspace. */
 export class PinPolicyArbiter {
     private readonly workspaces = new Map<string, { request: number; epoch: number; owner?: string }>();
