@@ -3,7 +3,7 @@ import type { PinDecisions } from "../common/pinDecisions.js";
 import { Emitter, Event } from '../../../base/common/event.js';
 import { IServerChannel } from '../../../base/parts/ipc/common/ipc.js';
 import { promises as fs } from 'fs';
-import { PinPolicyArbiter } from '../common/pinPolicyArbiter.js';
+import { EDITOR_WRITER_UNAVAILABLE, PinPolicyArbiter } from '../common/pinPolicyArbiter.js';
 import { replaceMetadataPinsInText } from '../common/metadataPinTextEdit.js';
 
 interface Request {
@@ -141,7 +141,14 @@ export class PinPolicyChannel implements IServerChannel {
                 const updated = replaceMetadataPinsInText(original, pins);
                 if (updated === original && JSON.stringify(this.intents.get(arg.workspace)) === JSON.stringify(pins)) { return; }
                 if (connection !== (this.connections.get(context) ?? 0)) { throw new Error('Editor disconnected'); }
-                if (updated !== original) { await this.requestEditorWrite(context, arg.filePath, expected, pins); }
+                if (updated !== original) {
+                    try { await this.requestEditorWrite(context, arg.filePath, expected, pins); }
+                    catch (error) {
+                        // Recover already-recorded intent in memory so discovery can fetch a newer unpin.
+                        // New admin edits still require a successful save.
+                        if (!arg.restoreIntent || !(error instanceof Error) || error.message !== EDITOR_WRITER_UNAVAILABLE) { throw error; }
+                    }
+                }
                 this.intents.set(arg.workspace, pins);
                 this.changed.fire({ workspace: arg.workspace, intent: pins, invalidate: JSON.stringify(activePins(local)) !== JSON.stringify(activePins(pins)) });
                 if (JSON.stringify(activePins(local)) !== JSON.stringify(activePins(pins))) { this.arbiter.invalidate(arg.workspace); }

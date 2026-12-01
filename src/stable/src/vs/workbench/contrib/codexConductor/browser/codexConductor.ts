@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { EDITOR_WRITER_UNAVAILABLE } from '../../../../platform/codexPinPolicy/common/pinPolicyArbiter.js';
 import { activePins, mergePinDecisions } from "../../../../platform/codexPinPolicy/common/pinDecisions.js";
 import type { PinDecisions } from "../../../../platform/codexPinPolicy/common/pinDecisions.js";
 import { IChannel } from '../../../../base/parts/ipc/common/ipc.js';
@@ -37,6 +38,7 @@ import { PinnedExtensions, RequiredExtensions, ProjectMetadata, parsePinnedExten
 /** Maps profile name → array of project folder URIs that reference it. */
 type ProfileAssociations = Record<string, string[]>;
 
+const EDITOR_WRITE_COMMAND = 'codex.saveProjectPinEdit';
 const CONDUCTOR_PROFILE_ICON = 'repo-pinned';
 const PROFILE_ASSOCIATIONS_KEY = 'codex.conductor.profileAssociations';
 const LAST_CLEANUP_KEY = 'codex.conductor.lastCleanup';
@@ -66,6 +68,8 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 	private discoveryFinished = false;
 	private discoveryError: string | undefined;
 	private readonly discovery = new Promise<void>(resolve => { this.finishDiscovery = resolve; });
+	// Only this window may leave its legacy profile to finish a verified unpin.
+	private deferredEditorUnpin: RemotePinSnapshot | undefined;
 	private recovery: Promise<void> = Promise.resolve();
 	private readonly recoveryKey = 'codex.conductor.pinRecovery.v1';
 	private readonly ignorePins: boolean;
@@ -98,9 +102,10 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		this._register(this.arbiter.listen<{ id: number; filePath: string; expected: PinDecisions; pins: PinDecisions }>('editorWrite')(async request => {
 			let failure: string | undefined;
 			try {
-				await this.commands.executeCommand('codex.saveProjectPinEdit', request.filePath, request.expected, request.pins);
+				await this.commands.executeCommand(EDITOR_WRITE_COMMAND, request.filePath, request.expected, request.pins);
 			} catch (error) {
-				failure = `Codex Editor could not save project pins: ${String(error)}`;
+				failure = error instanceof Error && error.message === `command '${EDITOR_WRITE_COMMAND}' not found` && !CommandsRegistry.getCommand(EDITOR_WRITE_COMMAND)
+					? EDITOR_WRITER_UNAVAILABLE : `Codex Editor could not save project pins: ${String(error)}`;
 			}
 			await this.arbiter.call('finishEditorWrite', { writeId: request.id, failure });
 		}));
@@ -126,13 +131,21 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 			const snapshot = policy.state.remote;
 			// The shared process serializes acceptance and the complete read/modify/write,
 			// so renderer disconnects and delayed extension-host writes cannot restore old pins.
-			await this.arbiter.call('writePins', {
-				workspace: this.workspaceContextService.getWorkspace().id,
-				filePath: this.metadataUri.fsPath,
-				snapshot,
-				pins: this.ignorePins ? {} : policy.state.remote.pins,
-				ignorePins: this.ignorePins
-			});
+			try {
+				await this.arbiter.call('writePins', {
+					workspace: this.workspaceContextService.getWorkspace().id,
+					filePath: this.metadataUri.fsPath,
+					snapshot,
+					pins: this.ignorePins ? {} : policy.state.remote.pins,
+					ignorePins: this.ignorePins
+				});
+				this.deferredEditorUnpin = undefined;
+			} catch (error) {
+				if (!(error instanceof Error) || error.message !== EDITOR_WRITER_UNAVAILABLE ||
+					input.generation !== policy.state.generation || policy.state.remote !== snapshot ||
+					!this.canLeaveLegacyEditor(snapshot, await this.readEffectivePinsInternal())) { throw error; }
+				this.deferredEditorUnpin = snapshot;
+			}
 			if (input.generation !== policy.state.generation || policy.state.remote !== snapshot) { return; }
 			this.discoveryError = undefined;
 			if (this.policy.state.error?.startsWith('Discovery:')) { this.policy.retry(); this.persistPolicy(); }
@@ -355,6 +368,16 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		return this.recovery;
 	}
 
+	private canLeaveLegacyEditor(snapshot: RemotePinSnapshot, desired: PinDecisions): boolean {
+		const id = 'project-accelerate.codex-editor-extension';
+		const decision = snapshot.pins[id];
+		const active = this.userDataProfileService.currentProfile;
+		if (active.icon !== CONDUCTOR_PROFILE_ICON || decision?.version) { return false; }
+		const pins = activePins(desired);
+		const target = Object.keys(pins).length ? this.resolveProfileName(pins) : this.userDataProfilesService.defaultProfile.name;
+		return !pins[id] && active.name !== target;
+	}
+
 	private async reconcilePolicy(lease?: number): Promise<void> {
 		const policy = this.policy;
 		const generation = policy.state.generation;
@@ -365,7 +388,7 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		if (policy.state.remote) {
 			const saved = await this.arbiter.call<boolean>('isSaved', { workspace: this.workspaceContextService.getWorkspace().id, snapshot: policy.state.remote });
 			if (!current()) { return; }
-			if (!saved) {
+			if (!saved && !(this.deferredEditorUnpin === policy.state.remote && this.canLeaveLegacyEditor(policy.state.remote, pins))) {
 				policy.block(generation, 'Discovery: Accepted pins must be saved before profile recovery');
 				this.persistPolicy();
 				return;

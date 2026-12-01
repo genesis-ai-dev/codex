@@ -93,7 +93,7 @@ const method = cls.members
     .getText(source);
 const ctx = { isEqual: (a, b) => a === b, activePins: value => load(path.join(__dirname, "../src/stable/src/vs/platform/codexPinPolicy/common/pinDecisions.ts")).activePins(value), CONDUCTOR_PROFILE_ICON: "repo-pinned" };
 vm.runInNewContext(
-    ts.transpileModule(`class Harness {${method}};globalThis.Harness=Harness;`, {
+    ts.transpileModule(`class Harness {${method} ${cls.members.find(m => m.name?.getText(source) === "canLeaveLegacyEditor").getText(source)}};globalThis.Harness=Harness;`, {
         compilerOptions: { target: ts.ScriptTarget.ES2022 },
     }).outputText,
     ctx,
@@ -176,7 +176,7 @@ test("offline missing package enters stable failure and does not repeat installa
     assert.equal(state.state.phase, "blocked");
 });
 
-const { PinPolicyArbiter } = load(
+const { PinPolicyArbiter, EDITOR_WRITER_UNAVAILABLE } = load(
     path.join(__dirname, "../src/stable/src/vs/platform/codexPinPolicy/common/pinPolicyArbiter.ts"),
 );
 test("two windows cannot own the same workspace transition", () => {
@@ -364,7 +364,7 @@ function channelFixture(io = {}, delegate = false) {
                 return { promises: io };
             }
             if (id.includes("pinPolicyArbiter")) {
-                return { PinPolicyArbiter };
+                return { PinPolicyArbiter, EDITOR_WRITER_UNAVAILABLE };
             }
             if (id.includes("metadataPinTextEdit")) {
                 return helper;
@@ -1026,4 +1026,38 @@ test("pin persistence completes only after Editor saves and acknowledges", async
     await channel.call("window", "finishEditorWrite", { writeId: edit.id });
     await pending;
     assert.equal(await channel.call("window", "isSaved", { workspace: "project", snapshot: remote }), true);
+});
+
+test("only a verified Editor removal can leave a legacy profile before its replacement saves", async () => {
+    const editor = "project-accelerate.codex-editor-extension";
+    const state = new PinPolicyState("enforce");
+    const unpin = snapshot({ [editor]: { timestamp: 42 } });
+    state.acceptRemote(state.beginRemote(unpin.origin, unpin.branch), unpin);
+    state.select({});
+    const h = harness(state);
+    h.userDataProfileService.currentProfile = h.userDataProfilesService.profiles[1];
+    h.arbiter.call = async command => command !== "isSaved";
+    assert.equal(h.canLeaveLegacyEditor(snapshot({}), {}), true); // Legacy remote removal
+    assert.equal(h.canLeaveLegacyEditor(snapshot({ [editor]: pin.editor }), {}), false);
+    assert.equal(h.canLeaveLegacyEditor(unpin, { [editor]: pin.editor }), false);
+    await h.reconcilePolicy();
+    assert.deepEqual(h.switches, []);
+    h.deferredEditorUnpin = state.state.remote;
+    await h.reconcilePolicy();
+    assert.deepEqual(h.switches, ["default"]);
+    h.userDataProfileService.currentProfile = h.userDataProfilesService.defaultProfile;
+    await h.reconcilePolicy();
+    assert.equal(state.state.phase, "blocked");
+    assert.deepEqual(h.switches, ["default"]);
+    h.arbiter.call = async () => true;
+    await h.reconcilePolicy();
+    assert.equal(state.state.phase, "ready");
+});
+
+test("legacy writer absence permits discovery to restore existing intent but cannot acknowledge a new admin edit", async () => {
+    const channel = channelFixture({ readFile: async () => '{"meta":{}}' }, true);
+    channel.listen("window", "editorWrite")(edit => channel.call("window", "finishEditorWrite", { writeId: edit.id, failure: EDITOR_WRITER_UNAVAILABLE }));
+    const input = { workspace: "project", filePath: "/metadata.json", pins: pin };
+    await channel.call("window", "setIntent", { ...input, restoreIntent: true });
+    await assert.rejects(channel.call("window", "setIntent", { ...input, edits: { editor: null } }), /no metadata writer/);
 });
