@@ -3,6 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { equals } from '../../../../base/common/objects.js';
+import { replaceMetadataPinsInText } from '../../../../platform/codexPinPolicy/common/metadataPinTextEdit.js';
 import { EDITOR_WRITER_UNAVAILABLE } from '../../../../platform/codexPinPolicy/common/pinPolicyArbiter.js';
 import { activePins, mergePinDecisions } from "../../../../platform/codexPinPolicy/common/pinDecisions.js";
 import type { PinDecisions } from "../../../../platform/codexPinPolicy/common/pinDecisions.js";
@@ -102,10 +104,9 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		this._register(this.arbiter.listen<{ id: number; filePath: string; expected: PinDecisions; pins: PinDecisions }>('editorWrite')(async request => {
 			let failure: string | undefined;
 			try {
-				await this.commands.executeCommand(EDITOR_WRITE_COMMAND, request.filePath, request.expected, request.pins);
+				await this.saveRequestedPins(request.filePath, request.expected, request.pins);
 			} catch (error) {
-				failure = error instanceof Error && error.message === `command '${EDITOR_WRITE_COMMAND}' not found` && !CommandsRegistry.getCommand(EDITOR_WRITE_COMMAND)
-					? EDITOR_WRITER_UNAVAILABLE : `Codex Editor could not save project pins: ${String(error)}`;
+				failure = error instanceof Error ? error.message : String(error);
 			}
 			await this.arbiter.call('finishEditorWrite', { writeId: request.id, failure });
 		}));
@@ -366,6 +367,51 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 			this.logService.error('[CodexConductor] Pin recovery blocked', error);
 		});
 		return this.recovery;
+	}
+
+	private async saveRequestedPins(filePath: string, expected: PinDecisions, pins: PinDecisions): Promise<void> {
+		try {
+			await this.commands.executeCommand(EDITOR_WRITE_COMMAND, filePath, expected, pins);
+			return;
+		} catch (error) {
+			if (!(error instanceof Error) || error.message !== `command '${EDITOR_WRITE_COMMAND}' not found` ||
+				CommandsRegistry.getCommand(EDITOR_WRITE_COMMAND)) { throw error; }
+		}
+
+		const editor = this.extensionService.extensions.find(ext => ext.identifier.value.toLowerCase() === 'project-accelerate.codex-editor-extension');
+		if (!editor || !this.extensionService.getExtensionsStatus()[editor.identifier.value]?.activationTimes) {
+			// An unregistered writer during startup is insufficient evidence for a native write.
+			throw new Error(EDITOR_WRITER_UNAVAILABLE);
+		}
+
+		const uri = this.metadataUri;
+		const assertWritable = () => {
+			if (!uri || uri.fsPath !== filePath || this.metadataUri !== uri) { throw new Error('Project changed before saving metadata'); }
+			if (this.textFileService.isDirty(uri)) { throw new Error('Save metadata.json before editing project pins'); }
+			if (CommandsRegistry.getCommand(EDITOR_WRITE_COMMAND)) { throw new Error('Editor writer became available. Retry the pin edit.'); }
+		};
+		if (!uri) { throw new Error('No project metadata'); }
+		// The shared process holds the pin operation queue until this window acknowledges it.
+		// Rebase unrelated disk edits once, keeping the original decision and timestamp.
+		for (let attempt = 0; attempt < 2; attempt++) {
+			assertWritable();
+			const source = await this.fileService.readFile(uri);
+			const original = source.value.toString();
+			const actual = JSON.parse(original.replace(/^\uFEFF/, '')).meta?.pinnedExtensions ?? {};
+			if (!equals(actual, expected) && !equals(actual, pins)) { throw new Error('Project pins changed. Retry the pin edit.'); }
+			const updated = replaceMetadataPinsInText(original, pins);
+			const latest = await this.fileService.readFile(uri);
+			assertWritable();
+			if (latest.value.toString() !== original) { continue; }
+			if (updated === original) { return; }
+			await this.fileService.writeFile(uri, VSBuffer.fromString(updated), { mtime: latest.mtime, etag: latest.etag });
+			const saved = await this.fileService.readFile(uri);
+			if (!equals(JSON.parse(saved.value.toString().replace(/^\uFEFF/, '')).meta?.pinnedExtensions, pins)) {
+				throw new Error('Project pins changed before the save could be verified. Retry the pin edit.');
+			}
+			return;
+		}
+		throw new Error('metadata.json changed during the pin edit. Retry using the latest file.');
 	}
 
 	private canLeaveLegacyEditor(snapshot: RemotePinSnapshot, desired: PinDecisions): boolean {
