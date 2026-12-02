@@ -1061,3 +1061,68 @@ test("legacy writer absence permits discovery to restore existing intent but can
     await channel.call("window", "setIntent", { ...input, restoreIntent: true });
     await assert.rejects(channel.call("window", "setIntent", { ...input, edits: { editor: null } }), /no metadata writer/);
 });
+
+function legacyWriterFixture() {
+    const id = "project-accelerate.codex-editor-extension";
+    const writer = "codex.saveProjectPinEdit";
+    const expected = { [id]: { ...pin.editor, timestamp: 10 } };
+    const pins = { [id]: { timestamp: 20 } };
+    const f = { activated: true, registered: false, dirty: false, reads: 0, writes: 0,
+        text: JSON.stringify({ meta: { pinnedExtensions: expected }, other: true }),
+        command: async () => { throw Error(`command '${writer}' not found`); },
+        onRead: () => {} };
+    const member = cls.members.find(m => m.name?.getText(source) === "saveRequestedPins");
+    const context = { Error, EDITOR_WRITE_COMMAND: writer, EDITOR_WRITER_UNAVAILABLE,
+        equals: require("node:util").isDeepStrictEqual, JSON, VSBuffer: { fromString: Buffer.from },
+        CommandsRegistry: { getCommand: () => f.registered },
+        replaceMetadataPinsInText: load(path.join(__dirname, "../src/stable/src/vs/platform/codexPinPolicy/common/metadataPinTextEdit.ts")).replaceMetadataPinsInText };
+    vm.runInNewContext(ts.transpileModule(`class Harness { ${member.getText(source)} }; globalThis.h = new Harness()`,
+        { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);
+    const h = context.h;
+    h.metadataUri = { fsPath: "/project/metadata.json" };
+    h.commands = { executeCommand: () => f.command() };
+    h.extensionService = { extensions: [{ identifier: { value: id } }], getExtensionsStatus: () => ({ [id]: { activationTimes: f.activated } }) };
+    h.textFileService = { isDirty: () => f.dirty };
+    h.fileService = {
+        readFile: async () => { f.onRead(++f.reads); return { value: Buffer.from(f.text), mtime: 10, etag: "read-token" }; },
+        writeFile: async (_uri, content, options) => {
+            assert.equal(options.etag, "read-token"); assert.equal(options.mtime, 10);
+            f.writes++; f.text = content.toString();
+        },
+    };
+    f.run = () => h.saveRequestedPins(h.metadataUri.fsPath, expected, pins);
+    return f;
+}
+
+test("legacy binary fallback rebases unrelated edits and verifies a timestamp-only removal", async () => {
+    const f = legacyWriterFixture();
+    f.onRead = n => { if (n === 2) f.text = f.text.replace('"other":true', '"other":  42'); };
+    await f.run();
+    assert.match(f.text, /"other":  42/);
+    assert.equal(JSON.parse(f.text).meta.pinnedExtensions["project-accelerate.codex-editor-extension"].timestamp, 20);
+    assert.equal(f.writes, 1);
+    assert.equal(f.reads, 5);
+});
+
+test("writer success, pending commands, activation, and save failures cannot trigger a second writer", async () => {
+    const f = legacyWriterFixture();
+    let finish;
+    f.command = () => new Promise(resolve => { finish = resolve; });
+    const pending = f.run();
+    await Promise.resolve();
+    assert.equal(f.reads, 0);
+    finish(); await pending;
+    assert.equal(f.writes, 0);
+    for (const setup of [
+        f => { f.activated = false; }, f => { f.registered = true; }, f => { f.dirty = true; },
+        f => { f.command = async () => { throw Error("writer failed"); }; },
+        f => { f.onRead = n => { if (n === 2) f.text = f.text.replace('"timestamp":10', '"timestamp":30'); }; },
+        f => { f.onRead = n => { if (n === 2) f.dirty = true; }; },
+    ]) {
+        const f = legacyWriterFixture(); setup(f); await assert.rejects(f.run()); assert.equal(f.writes, 0);
+    }
+    const raced = legacyWriterFixture();
+    raced.onRead = n => { if (n === 3) raced.text = '{"meta":{}}'; };
+    await assert.rejects(raced.run(), /verified/);
+    assert.equal(raced.writes, 1);
+});
