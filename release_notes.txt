@@ -6,13 +6,9 @@ RELEASE_NOTES
 
 <table>
   <tr>
-    <td rowspan="7">Windows</td>
-    <td>User Installer</td>
-    <td><a href="https://github.com/genesis-ai-dev/codex/releases/download/RELEASE_VERSION/CodexUserSetup-x64-RELEASE_VERSION.exe">CodexUserSetup-x64-RELEASE_VERSION.exe</a></td>
-  </tr>
-  <tr>
-    <td>System Installer</td>
-    <td><a href="https://github.com/genesis-ai-dev/codex/releases/download/RELEASE_VERSION/CodexSetup-x64-RELEASE_VERSION.exe">CodexSetup-x64-RELEASE_VERSION.exe</a></td>
+    <td rowspan="6">Windows</td>
+    <td>Installer (Current User or All Users)</td>
+    <td><a href="https://github.com/genesis-ai-dev/codex/releases/download/RELEASE_VERSION/CodexInstall-x64-RELEASE_VERSION.exe">CodexInstall-x64-RELEASE_VERSION.exe</a></td>
   </tr>
   <tr>
     <td>.zip</td>
@@ -98,13 +94,9 @@ RELEASE_NOTES
 
 <table>
   <tr>
-    <td rowspan="3">Windows</td>
-    <td>User Installer</td>
-    <td><a href="https://github.com/genesis-ai-dev/codex/releases/download/RELEASE_VERSION/CodexUserSetup-arm64-RELEASE_VERSION.exe">CodexUserSetup-arm64-RELEASE_VERSION.exe</a></td>
-  </tr>
-  <tr>
-    <td>System Installer</td>
-    <td><a href="https://github.com/genesis-ai-dev/codex/releases/download/RELEASE_VERSION/CodexSetup-arm64-RELEASE_VERSION.exe">CodexSetup-arm64-RELEASE_VERSION.exe</a></td>
+    <td rowspan="2">Windows</td>
+    <td>Installer (Current User or All Users)</td>
+    <td><a href="https://github.com/genesis-ai-dev/codex/releases/download/RELEASE_VERSION/CodexInstall-arm64-RELEASE_VERSION.exe">CodexInstall-arm64-RELEASE_VERSION.exe</a></td>
   </tr>
   <tr>
     <td>.zip</td>
