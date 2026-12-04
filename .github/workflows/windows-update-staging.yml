@@ -5,8 +5,13 @@ on:
       - 'build/windows/setup/**'
       - '.github/workflows/windows-update-staging.yml'
   workflow_dispatch:
+    inputs:
+      signed_build_run:
+        description: 'Optional stable-windows artifact-only run to test'
+        type: string
 permissions:
   contents: read
+  actions: read
 jobs:
   live-user-update:
     runs-on: windows-2022
@@ -18,3 +23,24 @@ jobs:
       - name: Exercise released Windows clients against a loopback feed
         shell: powershell
         run: ./build/windows/setup/staging/hosted.ps1
+
+  signed-install:
+    if: github.event_name == 'workflow_dispatch' && inputs.signed_build_run != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2022, arch: x64 }
+          - { runner: windows-11-arm, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.signed_build_run }}
+          github-token: ${{ github.token }}
+          name: bin-${{ matrix.arch }}
+          path: signed-assets
+      - name: Install both scoped packages and verify installed uninstallers
+        shell: powershell
+        run: ./build/windows/setup/test-signed-install.ps1 -Assets signed-assets -Arch ${{ matrix.arch }}
