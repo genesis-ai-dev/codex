@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { equals } from '../../../../base/common/objects.js';
-import { replaceMetadataPinsInText } from '../../../../platform/codexPinPolicy/common/metadataPinTextEdit.js';
+import { raiseBinaryFloor, replaceMetadataPinsInText } from '../../../../platform/codexPinPolicy/common/metadataPinTextEdit.js';
 import { EDITOR_WRITER_UNAVAILABLE } from '../../../../platform/codexPinPolicy/common/pinPolicyArbiter.js';
 import { activePins, mergePinDecisions } from "../../../../platform/codexPinPolicy/common/pinDecisions.js";
 import type { PinDecisions } from "../../../../platform/codexPinPolicy/common/pinDecisions.js";
@@ -101,10 +101,10 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		this.ignorePins = (this.productService as unknown as Record<string, unknown>)['codexProjectPinPolicy'] === 'ignore';
 		this.loadPolicy();
 		this.arbiter = this.sharedProcessService.getChannel('codexPinPolicy');
-		this._register(this.arbiter.listen<{ id: number; filePath: string; expected: PinDecisions; pins: PinDecisions }>('editorWrite')(async request => {
+		this._register(this.arbiter.listen<{ id: number; filePath: string; expected: PinDecisions; pins: PinDecisions; floorOnly?: boolean }>('editorWrite')(async request => {
 			let failure: string | undefined;
 			try {
-				await this.saveRequestedPins(request.filePath, request.expected, request.pins);
+				await this.saveRequestedPins(request.filePath, request.expected, request.pins, request.floorOnly);
 			} catch (error) {
 				failure = error instanceof Error ? error.message : String(error);
 			}
@@ -248,6 +248,9 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 			this.storageService.store(SYNC_COMPLETED_AT_KEY, timestamp, StorageScope.WORKSPACE, StorageTarget.MACHINE);
 		}));
 
+		this._register(this.extensionService.onDidChangeExtensionsStatus(ids => {
+			if (ids.some(id => id.value.toLowerCase() === 'project-accelerate.codex-editor-extension')) { void this.ensureLegacyFloor(); }
+		}));
 		this._register(this.workspaceContextService.onDidChangeWorkbenchState(() => void this.initialize()));
 
 		void this.initialize();
@@ -294,9 +297,22 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		return { protocolVersion: 1, editorWritesMetadata: true, ...this.policy.state, pendingIntent: !!this.policy.state.localIntent, workspace: this.workspaceContextService.getWorkspace().folders[0]?.uri.toString() };
 	}
 
+	private async ensureLegacyFloor(): Promise<void> {
+		const uri = this.metadataUri;
+		const id = 'project-accelerate.codex-editor-extension';
+		if (!uri || uri.scheme !== 'file' || CommandsRegistry.getCommand(EDITOR_WRITE_COMMAND) ||
+			!this.extensionService.getExtensionsStatus()[id]?.activationTimes) { return; }
+		try {
+			if (await this.fileService.exists(uri) && this.metadataUri === uri) {
+				await this.arbiter.call('ensureBinaryFloor', { workspace: this.workspaceContextService.getWorkspace().id, filePath: uri.fsPath });
+			}
+		} catch (error) { this.logService.warn('[CodexConductor] Could not record binary floor', error); }
+	}
+
 	private async initialize(): Promise<void> {
 		this.metadataUri = this.workspaceContextService.getWorkbenchState() === WorkbenchState.FOLDER
 			? joinPath(this.workspaceContextService.getWorkspace().folders[0].uri, 'metadata.json') : undefined;
+		void this.ensureLegacyFloor();
 		const workspace = this.workspaceContextService.getWorkspace().folders[0]?.uri;
 		if (workspace) {
 			const key = `codex.conductor.stagedPins:${workspace.toString()}`;
@@ -369,13 +385,16 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 		return this.recovery;
 	}
 
-	private async saveRequestedPins(filePath: string, expected: PinDecisions, pins: PinDecisions): Promise<void> {
-		try {
-			await this.commands.executeCommand(EDITOR_WRITE_COMMAND, filePath, expected, pins);
-			return;
-		} catch (error) {
-			if (!(error instanceof Error) || error.message !== `command '${EDITOR_WRITE_COMMAND}' not found` ||
-				CommandsRegistry.getCommand(EDITOR_WRITE_COMMAND)) { throw error; }
+	private async saveRequestedPins(filePath: string, expected: PinDecisions, pins: PinDecisions, floorOnly = false): Promise<void> {
+		if (floorOnly && CommandsRegistry.getCommand(EDITOR_WRITE_COMMAND)) { return; }
+		if (!floorOnly) {
+			try {
+				await this.commands.executeCommand(EDITOR_WRITE_COMMAND, filePath, expected, pins);
+				return;
+			} catch (error) {
+				if (!(error instanceof Error) || error.message !== `command '${EDITOR_WRITE_COMMAND}' not found` ||
+					CommandsRegistry.getCommand(EDITOR_WRITE_COMMAND)) { throw error; }
+			}
 		}
 
 		const editor = this.extensionService.extensions.find(ext => ext.identifier.value.toLowerCase() === 'project-accelerate.codex-editor-extension');
@@ -398,15 +417,17 @@ export class CodexConductorContribution extends Disposable implements IWorkbench
 			const source = await this.fileService.readFile(uri);
 			const original = source.value.toString();
 			const actual = JSON.parse(original.replace(/^\uFEFF/, '')).meta?.pinnedExtensions ?? {};
-			if (!equals(actual, expected) && !equals(actual, pins)) { throw new Error('Project pins changed. Retry the pin edit.'); }
-			const updated = replaceMetadataPinsInText(original, pins);
+			if (!floorOnly && !equals(actual, expected) && !equals(actual, pins)) { throw new Error('Project pins changed. Retry the pin edit.'); }
+			const updated = floorOnly ? raiseBinaryFloor(original, this.productService.version) : replaceMetadataPinsInText(original, pins);
 			const latest = await this.fileService.readFile(uri);
 			assertWritable();
 			if (latest.value.toString() !== original) { continue; }
 			if (updated === original) { return; }
 			await this.fileService.writeFile(uri, VSBuffer.fromString(updated), { mtime: latest.mtime, etag: latest.etag });
 			const saved = await this.fileService.readFile(uri);
-			if (!equals(JSON.parse(saved.value.toString().replace(/^\uFEFF/, '')).meta?.pinnedExtensions, pins)) {
+			if (floorOnly) {
+				if (raiseBinaryFloor(saved.value.toString(), this.productService.version) !== saved.value.toString()) { throw new Error('Binary floor save could not be verified'); }
+			} else if (!equals(JSON.parse(saved.value.toString().replace(/^\uFEFF/, '')).meta?.pinnedExtensions, pins)) {
 				throw new Error('Project pins changed before the save could be verified. Retry the pin edit.');
 			}
 			return;

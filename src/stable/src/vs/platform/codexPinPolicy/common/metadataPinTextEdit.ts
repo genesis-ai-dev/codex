@@ -2,6 +2,12 @@ import type { PinDecisions } from "./pinDecisions.js";
 interface Token { text: string; start: number; end: number; }
 interface Property { key: string; valueStart: number; valueEnd: number; }
 
+function tokenize(content: string): Token[] {
+    return Array.from(content.matchAll(/"(?:\\[\s\S]|[^"\\])*"|[{}\[\]:,]|[^\s{}\[\]:,]+/g), match => ({
+        text: match[0], start: match.index!, end: match.index! + match[0].length,
+    }));
+}
+
 /** Skip a complete JSON value. The input has already passed JSON.parse. */
 function valueEnd(tokens: Token[], start: number): number {
     if (tokens[start].text !== "{" && tokens[start].text !== "[") { return start + 1; }
@@ -71,9 +77,7 @@ export function replaceMetadataPinsInText(content: string, pins: PinDecisions): 
         throw new Error("Invalid project metadata");
     }
     const replacement = JSON.stringify(pins);
-    const tokens: Token[] = Array.from(content.matchAll(/"(?:\\[\s\S]|[^"\\])*"|[{}\[\]:,]|[^\s{}\[\]:,]+/g), match => ({
-        text: match[0], start: match.index!, end: match.index! + match[0].length,
-    }));
+    const tokens = tokenize(content);
     const root = properties(tokens, 0);
     const meta = findProperty(root, "meta");
     if (!meta) { return insertProperty(content, tokens, 0, root, "meta", { pinnedExtensions: pins }); }
@@ -83,4 +87,33 @@ export function replaceMetadataPinsInText(content: string, pins: PinDecisions): 
     if (JSON.stringify(metadata.meta.pinnedExtensions) === replacement) { return content; }
     const offset = tokens[existing.valueStart].start;
     return content.slice(0, offset) + formatValue(content, pins, lineIndent(content, offset)) + content.slice(tokens[existing.valueEnd - 1].end);
+}
+
+/** A legacy project can opt into the floor without reserializing pins or user edits. */
+export function raiseBinaryFloor(content: string, version: string): string {
+    const metadata = JSON.parse(content.replace(/^\uFEFF/, ""));
+    const meta = metadata?.meta;
+    if (!meta || !(meta.requiredExtensions || meta.pinnedExtensions || meta.generator?.softwareName === "Codex Editor")) { return content; }
+    const tokens = tokenize(content);
+    const start = findProperty(properties(tokens, 0), "meta")!.valueStart;
+    const entries = properties(tokens, start);
+    const floor = findProperty(entries, "requiredBinary");
+    const numeric = /^\d+\.\d+\.\d+$/;
+    if (!numeric.test(version)) { throw new Error("Invalid running binary version"); }
+    if (!floor) {
+        const extensions = findProperty(entries, "requiredExtensions");
+        const beforeFloor = extensions ? entries.slice(0, entries.indexOf(extensions) + 1) : entries;
+        return insertProperty(content, tokens, start, beforeFloor, "requiredBinary", { codexBinary: version });
+    }
+    if (tokens[floor.valueStart].text !== "{") { throw new Error("Invalid requiredBinary object"); }
+    const keys = properties(tokens, floor.valueStart);
+    const key = findProperty(keys, "codexBinary");
+    if (!key) { return insertProperty(content, tokens, floor.valueStart, keys, "codexBinary", version); }
+    const existing = meta.requiredBinary.codexBinary;
+    if (typeof existing !== "string" || !numeric.test(existing)) { throw new Error("Invalid existing binary floor"); }
+    const current = existing.split(".").map(Number);
+    const next = version.split(".").map(Number);
+    const index = next.findIndex((part, i) => part !== current[i]);
+    if (index < 0 || next[index] < current[index]) { return content; }
+    return content.slice(0, tokens[key.valueStart].start) + JSON.stringify(version) + content.slice(tokens[key.valueEnd - 1].end);
 }
