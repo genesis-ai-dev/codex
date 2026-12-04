@@ -1,0 +1,16 @@
+diff --git a/src/vs/platform/extensionManagement/node/extensionManagementService.ts b/src/vs/platform/extensionManagement/node/extensionManagementService.ts
+--- a/src/vs/platform/extensionManagement/node/extensionManagementService.ts
++++ b/src/vs/platform/extensionManagement/node/extensionManagementService.ts
+@@ -622,3 +622,6 @@
+ 				try {
+-					return await this.scanLocalExtension(extensionLocation, ExtensionType.User);
++					const existing = await this.scanLocalExtension(extensionLocation, ExtensionType.User);
++					if (existing.isValid) {
++						return existing;
++					}
+ 				} catch (error) {
+@@ -1096,3 +1099,3 @@
+-			if (existingExtension && existingExtension.type !== ExtensionType.System && existingExtension.manifest.version === this.source.version) {
++			if (existingExtension?.isValid && existingExtension.type !== ExtensionType.System && existingExtension.manifest.version === this.source.version) {
+ 				return this.extensionsScanner.updateMetadata(existingExtension, metadata, this.options.profileLocation);
+ 			}

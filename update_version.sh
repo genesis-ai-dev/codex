@@ -152,15 +152,12 @@ if [[ "${OS_NAME}" == "osx" ]]; then
   VERSION_PATH="${VSCODE_QUALITY}/darwin/${VSCODE_ARCH}"
   updateLatestVersion
 elif [[ "${OS_NAME}" == "windows" ]]; then
-  # system installer
-  ASSET_NAME="${APP_NAME}Setup-${VSCODE_ARCH}-${RELEASE_VERSION}.exe"
-  VERSION_PATH="${VSCODE_QUALITY}/win32/${VSCODE_ARCH}/system"
-  updateLatestVersion
-
-  # user installer
-  ASSET_NAME="${APP_NAME}UserSetup-${VSCODE_ARCH}-${RELEASE_VERSION}.exe"
-  VERSION_PATH="${VSCODE_QUALITY}/win32/${VSCODE_ARCH}/user"
-  updateLatestVersion
+  # Existing installations continue to query their original scope-specific feeds.
+  ASSET_NAME="${APP_NAME}Install-${VSCODE_ARCH}-${RELEASE_VERSION}.exe"
+  for scope in system user; do
+    VERSION_PATH="${VSCODE_QUALITY}/win32/${VSCODE_ARCH}/${scope}"
+    updateLatestVersion
+  done
 
   # windows archive
   ASSET_NAME="${APP_NAME}-win32-${VSCODE_ARCH}-${RELEASE_VERSION}.zip"

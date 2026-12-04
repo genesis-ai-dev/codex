@@ -6,13 +6,9 @@ update vscode to [@@MS_TAG@@](@@MS_URL@@)
 
 <table>
   <tr>
-    <td rowspan="8">Windows</td>
-    <td>User Installer</td>
-    <td><a href="https://github.com/@@ASSETS_REPOSITORY@@/releases/download/@@VERSION@@@@QUALITY@@/@@APP_NAME@@UserSetup-x64-@@VERSION@@@@QUALITY@@.exe">@@APP_NAME@@UserSetup-x64-@@VERSION@@@@QUALITY@@.exe</a></td>
-  </tr>
-  <tr>
-    <td>System Installer</td>
-    <td><a href="https://github.com/@@ASSETS_REPOSITORY@@/releases/download/@@VERSION@@@@QUALITY@@/@@APP_NAME@@Setup-x64-@@VERSION@@@@QUALITY@@.exe">@@APP_NAME@@Setup-x64-@@VERSION@@@@QUALITY@@.exe</a></td>
+    <td rowspan="7">Windows</td>
+    <td>Installer (Current User or All Users)</td>
+    <td><a href="https://github.com/@@ASSETS_REPOSITORY@@/releases/download/@@VERSION@@@@QUALITY@@/@@APP_NAME@@Install-x64-@@VERSION@@@@QUALITY@@.exe">@@APP_NAME@@Install-x64-@@VERSION@@@@QUALITY@@.exe</a></td>
   </tr>
   <tr>
     <td>.zip</td>
@@ -110,13 +106,9 @@ update vscode to [@@MS_TAG@@](@@MS_URL@@)
 
 <table>
   <tr>
-    <td rowspan="4">Windows</td>
-    <td>User Installer</td>
-    <td><a href="https://github.com/@@ASSETS_REPOSITORY@@/releases/download/@@VERSION@@@@QUALITY@@/@@APP_NAME@@UserSetup-arm64-@@VERSION@@@@QUALITY@@.exe">@@APP_NAME@@UserSetup-arm64-@@VERSION@@@@QUALITY@@.exe</a></td>
-  </tr>
-  <tr>
-    <td>System Installer</td>
-    <td><a href="https://github.com/@@ASSETS_REPOSITORY@@/releases/download/@@VERSION@@@@QUALITY@@/@@APP_NAME@@Setup-arm64-@@VERSION@@@@QUALITY@@.exe">@@APP_NAME@@Setup-arm64-@@VERSION@@@@QUALITY@@.exe</a></td>
+    <td rowspan="3">Windows</td>
+    <td>Installer (Current User or All Users)</td>
+    <td><a href="https://github.com/@@ASSETS_REPOSITORY@@/releases/download/@@VERSION@@@@QUALITY@@/@@APP_NAME@@Install-arm64-@@VERSION@@@@QUALITY@@.exe">@@APP_NAME@@Install-arm64-@@VERSION@@@@QUALITY@@.exe</a></td>
   </tr>
   <tr>
     <td>.zip</td>

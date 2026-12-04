@@ -159,13 +159,13 @@ export class CodexSideloaderContribution extends Disposable implements IWorkbenc
 				// Gallery entry: skip if ID is present (any version).
 				// `migrateLegacyAppScope` handles the legacy isApplicationScoped
 				// flag separately, so we don't need to reinstall just for that.
-				const found = installed.some(e => e.identifier.id.toLowerCase() === entry.toLowerCase());
+				const found = installed.some(e => e.isValid && e.identifier.id.toLowerCase() === entry.toLowerCase());
 				if (!found) {
 					missingGallery.push(entry);
 				}
 			} else {
 				// VSIX entry: skip only if ID AND version match.
-				const installedExt = installed.find(e => e.identifier.id.toLowerCase() === entry.id.toLowerCase());
+				const installedExt = installed.find(e => e.isValid && e.identifier.id.toLowerCase() === entry.id.toLowerCase());
 				if (!installedExt || installedExt.manifest.version !== entry.version) {
 					missingVsix.push(entry);
 				}
