@@ -20,6 +20,11 @@ foreach ($scope in 'UserSetup','Setup') {
     Invoke-Setup $package "/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`" /MERGETASKS=!runcode,!addtopath"
     $uninstaller = (Get-Item "$dir/unins000.exe").FullName
     Assert-Publisher $uninstaller
+    Assert-Publisher (Join-Path $dir 'tools/inno_updater.exe')
+    $modules = @(Get-ChildItem -LiteralPath $dir -Recurse -File -Filter '*.node')
+    if (!$modules.Count) { throw 'No installed native modules found' }
+    foreach ($module in $modules) { Assert-Publisher $module.FullName }
+    Write-Host "Verified $($modules.Count) installed native modules and the updater for $scope ($Arch)"
     Invoke-Setup $uninstaller '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
     if (Test-Path "$dir/Codex.exe") { throw "Uninstall did not finish for $scope" }
 }

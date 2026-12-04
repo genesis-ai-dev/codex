@@ -220,9 +220,13 @@ jobs:
 
       - name: Prepare application binaries for signing
         run: |
+          (cd vscode && npm run gulp "vscode-win32-${VSCODE_ARCH}-inno-updater")
           mkdir -p app_signing_input app_signing_output
-          find VSCode-win32-${{ matrix.vscode_arch }} -type f \( -name "*.exe" -o -name "*.dll" \) | while read f; do
+          find VSCode-win32-${{ matrix.vscode_arch }} -type f \( -iname "*.exe" -o -iname "*.dll" -o -iname "*.node" \) | while read f; do
             newname=$(echo "$f" | tr '/' '_')
+            # The signing service accepts PE libraries staged with a .dll suffix.
+            if [[ "${f,,}" == *.node ]]; then newname="$newname.dll"; fi
+            test ! -e "app_signing_input/$newname"
             cp "$f" "app_signing_input/$newname"
             echo "$newname|$f" >> app_signing_map.txt
           done
@@ -265,8 +269,6 @@ jobs:
           New-Item -ItemType Directory engine_output
           $env:CODEX_SIGNED_ENGINE_DIR = $inputDir
           Push-Location vscode
-          npm run gulp "vscode-win32-$env:VSCODE_ARCH-inno-updater"
-          if ($LASTEXITCODE) { throw 'Could not prepare the Inno updater' }
           foreach ($scope in 'system','user') {
             # Inno stops on the first pass to request an externally signed engine.
             npm run gulp "vscode-win32-$env:VSCODE_ARCH-$scope-setup"
@@ -308,6 +310,7 @@ jobs:
 
       - name: Prepare assets
         env:
+          USE_SIGNED_INNO_UPDATER: 'yes'
           DEFER_SCOPE_INSTALLER: 'yes'
         run: ./prepare_assets.sh
         if: env.SHOULD_BUILD == 'yes' && (env.SHOULD_DEPLOY == 'yes' || github.event.inputs.generate_assets == 'true')
