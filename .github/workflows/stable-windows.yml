@@ -257,6 +257,55 @@ jobs:
         if: env.SHOULD_BUILD == 'yes' && (env.SHOULD_DEPLOY == 'yes' || github.event.inputs.generate_assets == 'true')
         shell: bash
 
+      - name: Generate Inno engines for signing
+        if: env.SHOULD_BUILD == 'yes' && (env.SHOULD_DEPLOY == 'yes' || github.event.inputs.generate_assets == 'true')
+        shell: powershell
+        run: |
+          $inputDir = (New-Item -ItemType Directory engine_input).FullName
+          New-Item -ItemType Directory engine_output
+          $env:CODEX_SIGNED_ENGINE_DIR = $inputDir
+          Push-Location vscode
+          npm run gulp "vscode-win32-$env:VSCODE_ARCH-inno-updater"
+          if ($LASTEXITCODE) { throw 'Could not prepare the Inno updater' }
+          foreach ($scope in 'system','user') {
+            # Inno stops on the first pass to request an externally signed engine.
+            npm run gulp "vscode-win32-$env:VSCODE_ARCH-$scope-setup"
+            if (-not (Get-ChildItem $inputDir -Filter 'uninst-*.e32')) { throw "Missing Inno engine for $scope" }
+          }
+          Pop-Location
+          Get-ChildItem $inputDir -Filter '*.e32' | Rename-Item -NewName { $_.Name + '.exe' }
+          exit 0
+
+      - name: Sign Inno setup and uninstall engines
+        uses: sslcom/esigner-codesign@develop
+        with:
+          command: batch_sign
+          username: ${{ secrets.ES_USERNAME }}
+          password: ${{ secrets.ES_PASSWORD }}
+          credential_id: ${{ secrets.ES_CREDENTIAL_ID }}
+          totp_secret: ${{ secrets.ES_TOTP_SECRET }}
+          dir_path: ${GITHUB_WORKSPACE}/engine_input
+          output_path: ${GITHUB_WORKSPACE}/engine_output
+          environment_name: PROD
+          override: true
+          malware_block: true
+          clean_logs: true
+        if: env.SHOULD_BUILD == 'yes' && (env.SHOULD_DEPLOY == 'yes' || github.event.inputs.generate_assets == 'true')
+
+      - name: Verify and stage signed engines for Inno
+        if: env.SHOULD_BUILD == 'yes' && (env.SHOULD_DEPLOY == 'yes' || github.event.inputs.generate_assets == 'true')
+        shell: powershell
+        run: |
+          foreach ($inputFile in Get-ChildItem engine_input -Filter '*.exe') {
+            $signed = Get-Item (Join-Path engine_output $inputFile.Name)
+            $sig = Get-AuthenticodeSignature $signed.FullName
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Frontier R&D Ltd') {
+              throw "Unexpected signature on $signed"
+            }
+            Rename-Item $signed.FullName -NewName $signed.BaseName
+          }
+          "CODEX_SIGNED_ENGINE_DIR=$((Resolve-Path engine_output).Path)" >> $env:GITHUB_ENV
+
       - name: Prepare assets
         env:
           DEFER_SCOPE_INSTALLER: 'yes'
