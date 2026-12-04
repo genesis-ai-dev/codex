@@ -33,22 +33,22 @@ export class PinPolicyChannel implements IServerChannel {
     private readonly changed = new Emitter<{ workspace: string; snapshot?: unknown; intent?: PinDecisions | null; source?: { origin: string; branch: string }; invalidate: boolean }>();
     private sequence = 0;
     private readonly writes = new Map<number, { context: unknown; finish: (failure?: string) => void }>();
-    private readonly writeRequested = new Emitter<{ context: unknown; id: number; filePath: string; expected: PinDecisions; pins: PinDecisions }>();
+    private readonly writeRequested = new Emitter<{ context: unknown; id: number; filePath: string; expected: PinDecisions; pins: PinDecisions; floorOnly?: boolean }>();
 
-    private requestEditorWrite(context: unknown, filePath: string, expected: PinDecisions, pins: PinDecisions): Promise<void> {
+    private requestEditorWrite(context: unknown, filePath: string, expected: PinDecisions, pins: PinDecisions, floorOnly = false): Promise<void> {
         const id = ++this.sequence;
         return new Promise((resolve, reject) => {
             this.writes.set(id, { context, finish: failure => {
                 this.writes.delete(id);
                 if (failure) { reject(new Error(failure)); } else { resolve(); }
             } });
-            this.writeRequested.fire({ context, id, filePath, expected, pins });
+            this.writeRequested.fire({ context, id, filePath, expected, pins, floorOnly });
         });
     }
     listen<T>(_context: unknown, event: string): Event<T> {
         if (event === 'editorWrite') {
             return Event.map(Event.filter(this.writeRequested.event, request => request.context === _context),
-                ({ id, filePath, expected, pins }) => ({ id, filePath, expected, pins })) as Event<T>;
+                ({ id, filePath, expected, pins, floorOnly }) => ({ id, filePath, expected, pins, floorOnly })) as Event<T>;
         }
         if (event !== 'changed') { throw new Error('Unknown pin event'); }
         return this.changed.event as Event<T>;
@@ -109,6 +109,9 @@ export class PinPolicyChannel implements IServerChannel {
                 const current = this.snapshots.get(arg.workspace);
                 return !current || (current === JSON.stringify(arg.snapshot) && this.savedSnapshots.get(arg.workspace) === current);
             }
+            case 'ensureBinaryFloor':
+                if (!arg.filePath) { throw new Error('Missing project metadata path'); }
+                return this.requestEditorWrite(context, arg.filePath, {}, {}, true);
             case 'writePins': {
                 const accepted = this.snapshots.get(arg.workspace);
                 if (!arg.snapshot || (accepted ? accepted !== JSON.stringify(arg.snapshot) : this.sources.get(arg.workspace) !== JSON.stringify([arg.snapshot.origin, arg.snapshot.branch]))) { throw new Error('Pin decision superseded before metadata write'); }

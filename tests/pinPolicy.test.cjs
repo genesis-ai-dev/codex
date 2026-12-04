@@ -1075,10 +1075,11 @@ function legacyWriterFixture() {
     const context = { Error, EDITOR_WRITE_COMMAND: writer, EDITOR_WRITER_UNAVAILABLE,
         equals: require("node:util").isDeepStrictEqual, JSON, VSBuffer: { fromString: Buffer.from },
         CommandsRegistry: { getCommand: () => f.registered },
-        replaceMetadataPinsInText: load(path.join(__dirname, "../src/stable/src/vs/platform/codexPinPolicy/common/metadataPinTextEdit.ts")).replaceMetadataPinsInText };
+        ...load(path.join(__dirname, "../src/stable/src/vs/platform/codexPinPolicy/common/metadataPinTextEdit.ts")) };
     vm.runInNewContext(ts.transpileModule(`class Harness { ${member.getText(source)} }; globalThis.h = new Harness()`,
         { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);
     const h = context.h;
+    h.productService = { version: "1.108.18126" };
     h.metadataUri = { fsPath: "/project/metadata.json" };
     h.commands = { executeCommand: () => f.command() };
     h.extensionService = { extensions: [{ identifier: { value: id } }], getExtensionsStatus: () => ({ [id]: { activationTimes: f.activated } }) };
@@ -1090,6 +1091,7 @@ function legacyWriterFixture() {
             f.writes++; f.text = content.toString();
         },
     };
+    f.floor = () => h.saveRequestedPins(h.metadataUri.fsPath, {}, {}, true);
     f.run = () => h.saveRequestedPins(h.metadataUri.fsPath, expected, pins);
     return f;
 }
@@ -1125,4 +1127,31 @@ test("writer success, pending commands, activation, and save failures cannot tri
     raced.onRead = n => { if (n === 3) raced.text = '{"meta":{}}'; };
     await assert.rejects(raced.run(), /verified/);
     assert.equal(raced.writes, 1);
+});
+
+test("legacy floor and pin removal survive either write order", async () => {
+    for (const floorFirst of [true, false]) {
+        const f = legacyWriterFixture();
+        if (floorFirst) { await f.floor(); await f.run(); }
+        else { await f.run(); await f.floor(); }
+        const { meta } = JSON.parse(f.text);
+        assert.equal(meta.requiredBinary.codexBinary, "1.108.18126");
+        assert.deepEqual(Object.values(meta.pinnedExtensions), [{ timestamp: 20 }]);
+        await f.floor();
+        assert.equal(f.writes, 2);
+    }
+});
+
+test("legacy floor preserves a concurrent higher version and defers to the Editor", async () => {
+    const f = legacyWriterFixture();
+    f.onRead = n => { if (n === 2) f.text = f.text.replace('"meta":{', '"meta":{"requiredBinary":{"codexBinary":"1.109.1"},'); };
+    await f.floor();
+    assert.equal(f.writes, 0);
+    for (const key of ["registered", "dirty", "activated"]) {
+        const fixture = legacyWriterFixture();
+        fixture[key] = key !== "activated";
+        if (key === "registered") { await fixture.floor(); }
+        else { await assert.rejects(fixture.floor()); }
+        assert.equal(fixture.writes, 0);
+    }
 });
