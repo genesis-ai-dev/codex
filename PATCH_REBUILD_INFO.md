@@ -1,6 +1,6 @@
 === PATCH REBUILD ===
-**Build Version:** 1.108.13184
+**Build Version:** 1.108.18118
 **Base VS Code:** 1.108.1
-**Rebuild Reason:** Fix pin extension bug
-**Build Date:** Tue May 12 16:17:06 UTC 2026
-**Commit:** c4fc1a7bdaf8020bd1bae3aefe9385355b62ef3c
+**Rebuild Reason:** Ship project pin recovery and unified Windows installer
+**Build Date:** Fri Dec  4 06:07:13 UTC 2026
+**Commit:** 4e2ec67e74377ec75f55a49a9fe0c7f5a9620998
