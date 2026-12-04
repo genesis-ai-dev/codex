@@ -1,7 +1,7 @@
 diff --git a/build/win32/code.iss b/build/win32/code.iss
 --- a/build/win32/code.iss
 +++ b/build/win32/code.iss
-@@ -43,3 +43,7 @@
+@@ -43,5 +43,9 @@
  #ifdef Sign
  SignTool=esrp
  #endif
@@ -9,3 +9,5 @@ diff --git a/build/win32/code.iss b/build/win32/code.iss
 +SignedUninstaller=yes
 +SignedUninstallerDir={#GetEnv("CODEX_SIGNED_ENGINE_DIR")}
 +#endif
+ 
+ #if "user" == InstallTarget
