@@ -1,0 +1,1035 @@
+diff --git a/cli/Cargo.lock b/cli/Cargo.lock
+index 992e23a..9048060 100644
+--- a/cli/Cargo.lock
++++ b/cli/Cargo.lock
+@@ -198,3 +198,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+ ]
+@@ -233,3 +233,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+ ]
+@@ -248,2 +248,25 @@ checksum = "0c4b4d0bd25bd0b74681c0ad21497610ce1b7c91b1022cd21c80c6fbdd9476b0"
+ 
++[[package]]
++name = "aws-lc-rs"
++version = "1.13.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "5c953fe1ba023e6b7730c0d4b031d06f267f23a46167dcbd40316644b10a17ba"
++dependencies = [
++ "aws-lc-sys",
++ "zeroize",
++]
++
++[[package]]
++name = "aws-lc-sys"
++version = "0.30.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "dbfd150b5dbdb988bcc8fb1fe787eb6b7ee6180ca24da683b61ea5405f3d43ff"
++dependencies = [
++ "bindgen",
++ "cc",
++ "cmake",
++ "dunce",
++ "fs_extra",
++]
++
+ [[package]]
+@@ -269,2 +292,31 @@ checksum = "9d297deb1925b89f2ccc13d7635fa0714f12c87adce1c75356b39ca9b7178567"
+ 
++[[package]]
++name = "base64"
++version = "0.22.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
++
++[[package]]
++name = "bindgen"
++version = "0.69.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "271383c67ccabffb7381723dea0672a673f292304fcb45c01cc648c7a8d58088"
++dependencies = [
++ "bitflags 2.5.0",
++ "cexpr",
++ "clang-sys",
++ "itertools",
++ "lazy_static",
++ "lazycell",
++ "log",
++ "prettyplease",
++ "proc-macro2",
++ "quote",
++ "regex",
++ "rustc-hash",
++ "shlex 1.3.0",
++ "syn 2.0.87",
++ "which",
++]
++
+ [[package]]
+@@ -333,5 +385,5 @@ checksum = "1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b"
+ name = "bytes"
+-version = "1.6.0"
++version = "1.12.2"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "514de17de45fdb8dc022b1a7975556c53c86f9f0aa5f534b98977b171857c2c9"
++checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
+ 
+@@ -339,5 +391,20 @@ checksum = "514de17de45fdb8dc022b1a7975556c53c86f9f0aa5f534b98977b171857c2c9"
+ name = "cc"
+-version = "1.0.98"
++version = "1.13.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "53b4e5299ae8fd0d9e848f3efafd5b4feed729b8c731df9d62375cb1efdc3f4e"
++dependencies = [
++ "find-msvc-tools",
++ "jobserver",
++ "libc",
++ "shlex 2.0.1",
++]
++
++[[package]]
++name = "cexpr"
++version = "0.6.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "41c270e7540d725e65ac7f1b212ac8ce349719624d7bcff99f8e2e488e8cf03f"
++checksum = "6fac387a98bb7c37292057cffc56d62ecb629900026402633ae9160df93a8766"
++dependencies = [
++ "nom",
++]
+ 
+@@ -362,2 +429,13 @@ dependencies = [
+ 
++[[package]]
++name = "clang-sys"
++version = "1.9.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "157a8ba7b480713b56f4c09fd13fc3e0a22a5dfab8097ba61cbc5feef950788a"
++dependencies = [
++ "glob",
++ "libc",
++ "libloading",
++]
++
+ [[package]]
+@@ -393,3 +471,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+ ]
+@@ -402,2 +480,11 @@ checksum = "98cc8fbded0c607b7ba9dd60cd98df59af97e84d24e49c8557331cfc26d301ce"
+ 
++[[package]]
++name = "cmake"
++version = "0.1.58"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678"
++dependencies = [
++ "cc",
++]
++
+ [[package]]
+@@ -407,3 +494,3 @@ dependencies = [
+  "async-trait",
+- "base64",
++ "base64 0.21.7",
+  "bytes",
+@@ -421,3 +508,3 @@ dependencies = [
+  "gethostname",
+- "hyper",
++ "hyper 0.14.28",
+  "indicatif",
+@@ -432,4 +519,5 @@ dependencies = [
+  "regex",
+- "reqwest",
++ "reqwest 0.12.28",
+  "rmp-serde",
++ "rustls",
+  "serde",
+@@ -659,5 +747,17 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+ ]
+ 
++[[package]]
++name = "dunce"
++version = "1.0.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
++
++[[package]]
++name = "either"
++version = "1.19.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
++
+ [[package]]
+@@ -695,3 +795,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+ ]
+@@ -800,2 +900,8 @@ dependencies = [
+ 
++[[package]]
++name = "find-msvc-tools"
++version = "0.1.17"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f35b0b9b788e7109a8eb0607f5c8a13495edee3ef8e246f60f0664a7cd25b277"
++
+ [[package]]
+@@ -841,2 +947,8 @@ dependencies = [
+ 
++[[package]]
++name = "fs_extra"
++version = "1.3.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "42703706b716c37f96a77aea830392ad231f44c9e9a67872fa5548707e11b11c"
++
+ [[package]]
+@@ -922,3 +1034,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+ ]
+@@ -997,2 +1109,13 @@ dependencies = [
+ 
++[[package]]
++name = "getrandom"
++version = "0.4.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "5f75376cdd048a779756122d303fbc591883b726d51683b0d6f681990d188f3f"
++dependencies = [
++ "cfg-if",
++ "libc",
++ "r-efi",
++]
++
+ [[package]]
+@@ -1003,2 +1126,8 @@ checksum = "4271d37baee1b8c7e4b708028c57d816cf9d2434acb33a549475f78c181f6253"
+ 
++[[package]]
++name = "glob"
++version = "0.3.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
++
+ [[package]]
+@@ -1014,3 +1143,3 @@ dependencies = [
+  "futures-util",
+- "http",
++ "http 0.2.12",
+  "indexmap 2.2.6",
+@@ -1067,2 +1196,11 @@ dependencies = [
+ 
++[[package]]
++name = "home"
++version = "0.5.12"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "cc627f471c528ff0c4a49e1d5e60450c8f6461dd6d10ba9dcd3a61d3dff7728d"
++dependencies = [
++ "windows-sys 0.61.2",
++]
++
+ [[package]]
+@@ -1078,2 +1216,12 @@ dependencies = [
+ 
++[[package]]
++name = "http"
++version = "1.6.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a07dc2d082802d1782faa5b3c8ac252f3a4fc89f51e76c3f37dc2d1a5b857c05"
++dependencies = [
++ "bytes",
++ "itoa",
++]
++
+ [[package]]
+@@ -1085,3 +1233,26 @@ dependencies = [
+  "bytes",
+- "http",
++ "http 0.2.12",
++ "pin-project-lite",
++]
++
++[[package]]
++name = "http-body"
++version = "1.1.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ca2a8f2913ee65f60facd6a5905613afaa448497a0230cc41ce022d93290bc2c"
++dependencies = [
++ "bytes",
++ "http 1.6.0",
++]
++
++[[package]]
++name = "http-body-util"
++version = "0.1.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "23169fe34a5fbcdd3f3862e78fb9b6fccd5f02a6dc6f732547005d45631ce71c"
++dependencies = [
++ "bytes",
++ "futures-core",
++ "http 1.6.0",
++ "http-body 1.1.0",
+  "pin-project-lite",
+@@ -1091,5 +1262,5 @@ dependencies = [
+ name = "httparse"
+-version = "1.8.0"
++version = "1.10.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "d897f394bad6a705d5f4104762e116a75639e470d80901eed05a860a95cb1904"
++checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
+ 
+@@ -1112,4 +1283,4 @@ dependencies = [
+  "h2",
+- "http",
+- "http-body",
++ "http 0.2.12",
++ "http-body 0.4.6",
+  "httparse",
+@@ -1125,2 +1296,37 @@ dependencies = [
+ 
++[[package]]
++name = "hyper"
++version = "1.6.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "cc2b571658e38e0c01b1fdca3bbbe93c00d3d71693ff2770043f8c29bc7d6f80"
++dependencies = [
++ "bytes",
++ "futures-channel",
++ "futures-util",
++ "http 1.6.0",
++ "http-body 1.1.0",
++ "httparse",
++ "itoa",
++ "pin-project-lite",
++ "smallvec",
++ "tokio",
++ "want",
++]
++
++[[package]]
++name = "hyper-rustls"
++version = "0.27.10"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "dfa8e654703247911e29c23fbeaa261834bd9bb74efba2f9acddc37bfb127f53"
++dependencies = [
++ "http 1.6.0",
++ "hyper 1.6.0",
++ "hyper-util",
++ "rustls",
++ "tokio",
++ "tokio-rustls",
++ "tower-service",
++ "webpki-roots",
++]
++
+ [[package]]
+@@ -1132,3 +1338,3 @@ dependencies = [
+  "bytes",
+- "hyper",
++ "hyper 0.14.28",
+  "native-tls",
+@@ -1138,2 +1344,26 @@ dependencies = [
+ 
++[[package]]
++name = "hyper-util"
++version = "0.1.17"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3c6995591a8f1380fcb4ba966a252a4b29188d51d2b89e3a252f5305be65aea8"
++dependencies = [
++ "base64 0.22.1",
++ "bytes",
++ "futures-channel",
++ "futures-core",
++ "futures-util",
++ "http 1.6.0",
++ "http-body 1.1.0",
++ "hyper 1.6.0",
++ "ipnet",
++ "libc",
++ "percent-encoding",
++ "pin-project-lite",
++ "socket2 0.6.5",
++ "tokio",
++ "tower-service",
++ "tracing",
++]
++
+ [[package]]
+@@ -1276,3 +1506,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+ ]
+@@ -1394,2 +1624,11 @@ checksum = "f8478577c03552c21db0e2724ffb8986a5ce7af88107e6be5d2ee6e158c12800"
+ 
++[[package]]
++name = "itertools"
++version = "0.12.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ba291022dbbd398a455acf126c1e341954079855bc60dfdda641363bd6922569"
++dependencies = [
++ "either",
++]
++
+ [[package]]
+@@ -1400,8 +1639,19 @@ checksum = "49f1f14873335454500d59611f1cf4a4b0f786f9ac11f4312a78e4cf2566695b"
+ 
++[[package]]
++name = "jobserver"
++version = "0.1.35"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1c00acbd29eabad4a2392fa0e921c874934dbbf4194312ad20f04a0ed67a3cb3"
++dependencies = [
++ "getrandom 0.4.4",
++ "libc",
++]
++
+ [[package]]
+ name = "js-sys"
+-version = "0.3.69"
++version = "0.3.95"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "29c15563dc2726973df627357ce0c9ddddbea194836909d655df6a75d2cf296d"
++checksum = "2964e92d1d9dc3364cae4d718d93f227e3abb088e747d92e0395bfdedf1c12ca"
+ dependencies = [
++ "once_cell",
+  "wasm-bindgen",
+@@ -1429,7 +1679,23 @@ checksum = "e2abad23fbc42b3700f2f279844dc832adb2b2eb069b2df918f455c4e18cc646"
+ 
++[[package]]
++name = "lazycell"
++version = "1.3.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "830d08ce1d1d941e6b30645f1a0eb5643013d835ce3779a5fc208261dbe10f55"
++
+ [[package]]
+ name = "libc"
+-version = "0.2.155"
++version = "0.2.191"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "97b3888a4aecf77e811145cadf6eef5901f4782c53886191b2f693f24761847c"
++checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
++
++[[package]]
++name = "libloading"
++version = "0.8.9"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d7c4b02199fee7c5d21a5ae7d8cfa79a6ef5bb2fc834d6e9058e89c825efdc55"
++dependencies = [
++ "cfg-if",
++ "windows-link",
++]
+ 
+@@ -1536,2 +1802,8 @@ checksum = "6877bb514081ee2a7ff5ef9de3281f14a4dd4bceac4c09388074a6b5df8a139a"
+ 
++[[package]]
++name = "minimal-lexical"
++version = "0.2.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a"
++
+ [[package]]
+@@ -1586,2 +1858,12 @@ dependencies = [
+ 
++[[package]]
++name = "nom"
++version = "7.1.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d273983c5a657a70a3e8f2a01329822f3b8c8172b73826411a55751e404a0a4a"
++dependencies = [
++ "memchr",
++ "minimal-lexical",
++]
++
+ [[package]]
+@@ -1740,3 +2022,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+ ]
+@@ -1896,3 +2178,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+ ]
+@@ -1977,2 +2259,12 @@ checksum = "5b40af805b3121feab8a3c29f04d8ad262fa8e0561883e7653e024ae4479e6de"
+ 
++[[package]]
++name = "prettyplease"
++version = "0.2.25"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "64d1ec885c64d0457d564db4ec299b2dae3f9c02808b8ad9c3a089c591b18033"
++dependencies = [
++ "proc-macro2",
++ "syn 2.0.87",
++]
++
+ [[package]]
+@@ -2005,2 +2297,8 @@ dependencies = [
+ 
++[[package]]
++name = "r-efi"
++version = "7.2.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
++
+ [[package]]
+@@ -2140,3 +2438,3 @@ checksum = "dd67538700a17451e7cba03ac727fb961abb7607553461627b97de0b89cf4a62"
+ dependencies = [
+- "base64",
++ "base64 0.21.7",
+  "bytes",
+@@ -2146,5 +2444,5 @@ dependencies = [
+  "h2",
+- "http",
+- "http-body",
+- "hyper",
++ "http 0.2.12",
++ "http-body 0.4.6",
++ "hyper 0.14.28",
+  "hyper-tls",
+@@ -2162,3 +2460,3 @@ dependencies = [
+  "serde_urlencoded",
+- "sync_wrapper",
++ "sync_wrapper 0.1.2",
+  "system-configuration",
+@@ -2166,3 +2464,41 @@ dependencies = [
+  "tokio-native-tls",
++ "tower-service",
++ "url",
++ "wasm-bindgen",
++ "wasm-bindgen-futures",
++ "web-sys",
++ "winreg 0.50.0",
++]
++
++[[package]]
++name = "reqwest"
++version = "0.12.28"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "eddd3ca559203180a307f12d114c268abf583f59b03cb906fd0b3ff8646c1147"
++dependencies = [
++ "base64 0.22.1",
++ "bytes",
++ "futures-core",
++ "futures-util",
++ "http 1.6.0",
++ "http-body 1.1.0",
++ "http-body-util",
++ "hyper 1.6.0",
++ "hyper-rustls",
++ "hyper-util",
++ "js-sys",
++ "log",
++ "percent-encoding",
++ "pin-project-lite",
++ "rustls",
++ "rustls-pki-types",
++ "serde",
++ "serde_json",
++ "serde_urlencoded",
++ "sync_wrapper 1.0.3",
++ "tokio",
++ "tokio-rustls",
+  "tokio-util",
++ "tower",
++ "tower-http",
+  "tower-service",
+@@ -2173,3 +2509,17 @@ dependencies = [
+  "web-sys",
+- "winreg 0.50.0",
++ "webpki-roots",
++]
++
++[[package]]
++name = "ring"
++version = "0.17.14"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7"
++dependencies = [
++ "cc",
++ "cfg-if",
++ "getrandom 0.2.15",
++ "libc",
++ "untrusted",
++ "windows-sys 0.52.0",
+ ]
+@@ -2269,2 +2619,8 @@ checksum = "719b953e2095829ee67db738b3bfa9fa368c94900df327b3f07fe6e794d2fe1f"
+ 
++[[package]]
++name = "rustc-hash"
++version = "1.1.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "08d43f7aa6b08d49f382cde6a7982047c3426db949b1424bc4b7ec9ae12c6ce2"
++
+ [[package]]
+@@ -2296,2 +2652,16 @@ dependencies = [
+ 
++[[package]]
++name = "rustls"
++version = "0.23.31"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c0ebcbd2f03de0fc1122ad9bb24b127a5a6cd51d72604a3f3c50ac459762b6cc"
++dependencies = [
++ "aws-lc-rs",
++ "once_cell",
++ "rustls-pki-types",
++ "rustls-webpki",
++ "subtle",
++ "zeroize",
++]
++
+ [[package]]
+@@ -2302,5 +2672,32 @@ checksum = "1c74cae0a4cf6ccbbf5f359f08efdf8ee7e1dc532573bf0db71968cb56b1448c"
+ dependencies = [
+- "base64",
++ "base64 0.21.7",
+ ]
+ 
++[[package]]
++name = "rustls-pki-types"
++version = "1.16.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "102f35f7de7b06d8c61f1cff6592f5253e0dea431c74867aad5dfd70f44663fb"
++dependencies = [
++ "zeroize",
++]
++
++[[package]]
++name = "rustls-webpki"
++version = "0.103.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0a17884ae0c1b773f1ccd2bd4a8c72f16da897310a98b0e84bf349ad5ead92fc"
++dependencies = [
++ "aws-lc-rs",
++ "ring",
++ "rustls-pki-types",
++ "untrusted",
++]
++
++[[package]]
++name = "rustversion"
++version = "1.0.23"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
++
+ [[package]]
+@@ -2391,3 +2788,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+ ]
+@@ -2413,3 +2810,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+ ]
+@@ -2462,2 +2859,14 @@ checksum = "24188a676b6ae68c3b2cb3a01be17fbf7240ce009799bb56d5b1409051e78fde"
+ 
++[[package]]
++name = "shlex"
++version = "1.3.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0fda2ff0d084019ba4d7c6f371c95d8fd75ce3524c3cb8fb653a3023f6323e64"
++
++[[package]]
++name = "shlex"
++version = "2.0.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
++
+ [[package]]
+@@ -2506,2 +2915,12 @@ dependencies = [
+ 
++[[package]]
++name = "socket2"
++version = "0.6.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
++dependencies = [
++ "libc",
++ "windows-sys 0.61.2",
++]
++
+ [[package]]
+@@ -2543,5 +2962,5 @@ dependencies = [
+ name = "syn"
+-version = "2.0.65"
++version = "2.0.87"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "d2863d96a84c6439701d7a38f9de935ec562c8832cc55d1dde0f513b52fad106"
++checksum = "25aa4ce346d03a6dcd68dd8b4010bcb74e54e62c90c573f394c46eae99aba32d"
+ dependencies = [
+@@ -2558,2 +2977,11 @@ checksum = "2047c6ded9c721764247e62cd3b03c09ffc529b2ba5b10ec482ae507a4a70160"
+ 
++[[package]]
++name = "sync_wrapper"
++version = "1.0.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "38e2e59f9899319b8392d162b49e5c1aa92bea310f46378de43eba6e47f5aebb"
++dependencies = [
++ "futures-core",
++]
++
+ [[package]]
+@@ -2566,3 +2994,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+ ]
+@@ -2644,3 +3072,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+ ]
+@@ -2704,3 +3132,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+ ]
+@@ -2717,2 +3145,12 @@ dependencies = [
+ 
++[[package]]
++name = "tokio-rustls"
++version = "0.26.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c9cc2678c2cdd569ef8215e2afd7954ada2ae20b4fdd2c5fe6139a3b02d105db"
++dependencies = [
++ "rustls",
++ "tokio",
++]
++
+ [[package]]
+@@ -2773,7 +3211,46 @@ dependencies = [
+ 
++[[package]]
++name = "tower"
++version = "0.5.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ebe5ef63511595f1344e2d5cfa636d973292adc0eec1f0ad45fae9f0851ab1d4"
++dependencies = [
++ "futures-core",
++ "futures-util",
++ "pin-project-lite",
++ "sync_wrapper 1.0.3",
++ "tokio",
++ "tower-layer",
++ "tower-service",
++]
++
++[[package]]
++name = "tower-http"
++version = "0.6.11"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4cfcf7e2740e6fc6d4d688b4ef00650406bb94adf4731e43c096c3a19fe40840"
++dependencies = [
++ "bitflags 2.5.0",
++ "bytes",
++ "futures-util",
++ "http 1.6.0",
++ "http-body 1.1.0",
++ "pin-project-lite",
++ "tower",
++ "tower-layer",
++ "tower-service",
++ "url",
++]
++
++[[package]]
++name = "tower-layer"
++version = "0.3.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "121c2a6cda46980bb0fcd1647ffaf6cd3fc79a013de288782836f6df9c48780e"
++
+ [[package]]
+ name = "tower-service"
+-version = "0.3.2"
++version = "0.3.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "b6bc1c9ce2b5135ac7f93c72918fc37feb872bdc6a5533a8b85eb4b86bfdae52"
++checksum = "8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3"
+ 
+@@ -2798,3 +3275,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+ ]
+@@ -2825,3 +3302,3 @@ dependencies = [
+  "data-encoding",
+- "http",
++ "http 0.2.12",
+  "httparse",
+@@ -2844,3 +3321,3 @@ dependencies = [
+  "futures",
+- "hyper",
++ "hyper 0.14.28",
+  "log",
+@@ -2848,3 +3325,3 @@ dependencies = [
+  "rand 0.8.5",
+- "reqwest",
++ "reqwest 0.11.27",
+  "russh",
+@@ -2899,2 +3376,8 @@ checksum = "f962df74c8c05a667b5ee8bcf162993134c104e96440b663c8daa176dc772d8c"
+ 
++[[package]]
++name = "untrusted"
++version = "0.9.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
++
+ [[package]]
+@@ -2991,22 +3474,10 @@ checksum = "9c8d87e72b64a3b4db28d11ce29237c246188f4f51057d65a7eab63b7987e423"
+ name = "wasm-bindgen"
+-version = "0.2.92"
++version = "0.2.118"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "4be2531df63900aeb2bca0daaaddec08491ee64ceecbee5076636a3b026795a8"
++checksum = "0bf938a0bacb0469e83c1e148908bd7d5a6010354cf4fb73279b7447422e3a89"
+ dependencies = [
+  "cfg-if",
+- "wasm-bindgen-macro",
+-]
+-
+-[[package]]
+-name = "wasm-bindgen-backend"
+-version = "0.2.92"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "614d787b966d3989fa7bb98a654e369c762374fd3213d212cfc0251257e747da"
+-dependencies = [
+- "bumpalo",
+- "log",
+  "once_cell",
+- "proc-macro2",
+- "quote",
+- "syn 2.0.65",
++ "rustversion",
++ "wasm-bindgen-macro",
+  "wasm-bindgen-shared",
+@@ -3028,5 +3499,5 @@ dependencies = [
+ name = "wasm-bindgen-macro"
+-version = "0.2.92"
++version = "0.2.118"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "a1f8823de937b71b9460c0c34e25f3da88250760bec0ebac694b49997550d726"
++checksum = "eeff24f84126c0ec2db7a449f0c2ec963c6a49efe0698c4242929da037ca28ed"
+ dependencies = [
+@@ -3038,10 +3509,10 @@ dependencies = [
+ name = "wasm-bindgen-macro-support"
+-version = "0.2.92"
++version = "0.2.118"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "e94f17b526d0a461a191c78ea52bbce64071ed5c04c9ffe424dcb38f74171bb7"
++checksum = "9d08065faf983b2b80a79fd87d8254c409281cf7de75fc4b773019824196c904"
+ dependencies = [
++ "bumpalo",
+  "proc-macro2",
+  "quote",
+- "syn 2.0.65",
+- "wasm-bindgen-backend",
++ "syn 2.0.87",
+  "wasm-bindgen-shared",
+@@ -3051,5 +3522,8 @@ dependencies = [
+ name = "wasm-bindgen-shared"
+-version = "0.2.92"
++version = "0.2.118"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "af190c94f2773fdb3729c55b007a722abb5384da03bc0986df4c289bf5567e96"
++checksum = "5fd04d9e306f1907bd13c6361b5c6bfc7b3b3c095ed3f8a9246390f8dbdee129"
++dependencies = [
++ "unicode-ident",
++]
+ 
+@@ -3078,2 +3552,23 @@ dependencies = [
+ 
++[[package]]
++name = "webpki-roots"
++version = "1.0.12"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "7265c9301c16a8711c992c2d8da90ee77ef54b1ed51482d6dfeb00dc756b1297"
++dependencies = [
++ "rustls-pki-types",
++]
++
++[[package]]
++name = "which"
++version = "4.4.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "87ba24419a2078cd2b0f2ede2691b6c66d8e47836da3b6db8265ebad47afbfc7"
++dependencies = [
++ "either",
++ "home",
++ "once_cell",
++ "rustix 0.38.34",
++]
++
+ [[package]]
+@@ -3109,2 +3604,8 @@ dependencies = [
+ 
++[[package]]
++name = "windows-link"
++version = "0.2.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
++
+ [[package]]
+@@ -3127,2 +3628,11 @@ dependencies = [
+ 
++[[package]]
++name = "windows-sys"
++version = "0.61.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
++dependencies = [
++ "windows-link",
++]
++
+ [[package]]
+@@ -3339,3 +3849,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+  "synstructure",
+@@ -3421,3 +3931,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+  "synstructure",
+@@ -3450,3 +3960,3 @@ dependencies = [
+  "quote",
+- "syn 2.0.65",
++ "syn 2.0.87",
+ ]
+diff --git a/cli/Cargo.toml b/cli/Cargo.toml
+index f6e2f96..483fab3 100644
+--- a/cli/Cargo.toml
++++ b/cli/Cargo.toml
+@@ -17,3 +17,4 @@ clap = { version = "4.3.0", features = ["derive", "env"] }
+ open = "4.1.0"
+-reqwest = { version = "0.11.22", default-features = false, features = ["json", "stream", "native-tls"] }
++reqwest = { version = "0.12.28", default-features = false, features = ["json", "stream", "rustls-tls-webpki-roots-no-provider"] }
++rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "aws_lc_rs", "prefer-post-quantum"] }
+ tokio = { version = "1.38.2", features = ["full"] }
+diff --git a/cli/src/auth.rs b/cli/src/auth.rs
+index d4d62a8..ac7fe53 100644
+--- a/cli/src/auth.rs
++++ b/cli/src/auth.rs
+@@ -386,3 +386,3 @@ impl Auth {
+ 			log,
+-			client: reqwest::Client::new(),
++			client: crate::util::http::reqwest_client_builder().build().unwrap(),
+ 			file_storage_path: paths.root().join("token.json"),
+diff --git a/cli/src/bin/code/main.rs b/cli/src/bin/code/main.rs
+index b73d0aa..c882cdd 100644
+--- a/cli/src/bin/code/main.rs
++++ b/cli/src/bin/code/main.rs
+@@ -43,3 +43,3 @@ async fn main() -> Result<(), std::convert::Infallible> {
+ 	let context_no_logger = || CommandContext {
+-		http: reqwest::ClientBuilder::new()
++		http: cli::util::http::reqwest_client_builder()
+ 			.user_agent(get_default_user_agent())
+diff --git a/cli/src/tunnels/dev_tunnels.rs b/cli/src/tunnels/dev_tunnels.rs
+index 0168ee6..f77eb62 100644
+--- a/cli/src/tunnels/dev_tunnels.rs
++++ b/cli/src/tunnels/dev_tunnels.rs
+@@ -17,2 +17,3 @@ use futures::future::BoxFuture;
+ use futures::{FutureExt, TryFutureExt};
++use hyper::StatusCode;
+ use lazy_static::lazy_static;
+@@ -20,3 +21,2 @@ use rand::prelude::IteratorRandom;
+ use regex::Regex;
+-use reqwest::StatusCode;
+ use serde::{Deserialize, Serialize};
+diff --git a/cli/src/util/http.rs b/cli/src/util/http.rs
+index e491205..5ebe13d 100644
+--- a/cli/src/util/http.rs
++++ b/cli/src/util/http.rs
+@@ -132,2 +132,30 @@ pub type BoxedHttp = Arc<dyn SimpleHttp + Send + Sync + 'static>;
+ 
++/// Installs the process-default rustls provider before any reqwest client is built.
++///
++/// aws-lc-rs `default_provider()` prefers hybrid X25519MLKEM768 and still offers
++/// X25519, P-256, and P-384. Reqwest is built with `rustls-tls-webpki-roots-no-provider`
++/// and reads this process provider when a client is built. A later call keeps the
++/// provider already installed for the process.
++pub fn install_default_tls_provider() {
++	let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
++}
++
++/// Builder for first-party HTTPS clients. Installs the hybrid-capable provider first.
++pub fn reqwest_client_builder() -> reqwest::ClientBuilder {
++	install_default_tls_provider();
++	reqwest::ClientBuilder::new().use_rustls_tls()
++}
++
++fn hyper_headers_from_reqwest(headers: &reqwest::header::HeaderMap) -> Result<HeaderMap, AnyError> {
++	let mut out = HeaderMap::with_capacity(headers.len());
++	for (name, value) in headers.iter() {
++		let name = HeaderName::from_bytes(name.as_str().as_bytes())
++			.map_err(|e| wrap(e, "invalid response header name"))?;
++		let value = HeaderValue::from_bytes(value.as_bytes())
++			.map_err(|e| wrap(e, "invalid response header value"))?;
++		out.append(name, value);
++	}
++	Ok(out)
++}
++
+ // Implementation of SimpleHttp that uses a reqwest client.
+@@ -141,3 +169,3 @@ impl ReqwestSimpleHttp {
+ 		Self {
+-			client: reqwest::ClientBuilder::new()
++			client: reqwest_client_builder()
+ 				.user_agent(get_default_user_agent())
+@@ -172,5 +200,8 @@ impl SimpleHttp for ReqwestSimpleHttp {
+ 
++		let status_code = StatusCode::from_u16(res.status().as_u16())
++			.map_err(|e| wrap(e, "invalid response status"))?;
++
+ 		Ok(SimpleResponse {
+-			status_code: res.status(),
+-			headers: res.headers().clone(),
++			status_code,
++			headers: hyper_headers_from_reqwest(res.headers())?,
+ 			url: Some(res.url().clone()),
+@@ -376 +407,35 @@ impl SimpleHttp for FallbackSimpleHttp {
+ }
++
++#[cfg(test)]
++mod tests {
++	use super::*;
++
++	#[test]
++	fn default_provider_prefers_hybrid_and_keeps_classical_groups() {
++		let provider = rustls::crypto::aws_lc_rs::default_provider();
++		let names: Vec<rustls::NamedGroup> = provider
++			.kx_groups
++			.iter()
++			.map(|group| group.name())
++			.collect();
++		assert_eq!(
++			names.first().copied(),
++			Some(rustls::NamedGroup::X25519MLKEM768)
++		);
++		assert!(names.contains(&rustls::NamedGroup::X25519));
++		assert!(names.contains(&rustls::NamedGroup::secp256r1));
++		assert!(names.contains(&rustls::NamedGroup::secp384r1));
++	}
++
++	#[tokio::test]
++	async fn https_request_succeeds() {
++		let client = reqwest_client_builder().build().unwrap();
++		let response = client
++			.get("https://example.com/")
++			.send()
++			.await
++			.expect("HTTPS request");
++		assert!(response.status().is_success(), "{}", response.status());
++		let _ = rustls::crypto::CryptoProvider::get_default().expect("provider installed");
++	}
++}
