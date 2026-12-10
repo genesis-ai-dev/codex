@@ -88,6 +88,19 @@ else
   if [[ -n "${VSCODE_CLI_TARGET}" ]]; then
     rustup target add "${VSCODE_CLI_TARGET}"
 
+    if [[ "${VSCODE_CLI_TARGET}" == "armv7-unknown-linux-gnueabihf" ]]; then
+      # aws-lc-sys ships no pregenerated bindings for 32-bit ARM. On an
+      # x86_64 or aarch64 host the build script calls the bindgen CLI.
+      # Cargo's TARGET is inherited, so bindgen emits the 32-bit layout.
+      # libclang-dev is installed for this arch in build/linux/deps.sh.
+      if ! command -v bindgen >/dev/null 2>&1; then
+        cargo install bindgen-cli --version 0.69.5 --locked --force
+      fi
+      if ! command -v rustfmt >/dev/null 2>&1; then
+        rustup component add rustfmt
+      fi
+    fi
+
     cargo build --release --target "${VSCODE_CLI_TARGET}" --bin=code
 
     cp "target/${VSCODE_CLI_TARGET}/release/code" "../../VSCode-linux-${VSCODE_ARCH}/bin/${TUNNEL_APPLICATION_NAME}"
